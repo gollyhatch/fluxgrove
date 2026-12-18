@@ -90,6 +90,7 @@ pub struct Config {
     pub mark_read: bool,
     pub hide_read_feeds: bool,
     pub hide_read_entries: bool,
+	pub fold_categories: bool,
     pub images: bool,
     pub browser: Option<String>,
     pub reader_margin_horizontal: u16,
@@ -108,6 +109,7 @@ struct FileConfig {
     mark_read: Option<bool>,
     hide_read_feeds: Option<bool>,
     hide_read_entries: Option<bool>,
+	fold_categories: Option<bool>,
     images: Option<bool>,
     browser: Option<String>,
     reader_margin_horizontal: Option<u16>,
@@ -215,6 +217,7 @@ impl Config {
             mark_read: file.mark_read.unwrap_or(true),
             hide_read_feeds: file.hide_read_feeds.unwrap_or(false),
             hide_read_entries: file.hide_read_entries.unwrap_or(false),
+			fold_categories: file.fold_categories.unwrap_or(false),
             images: file.images.unwrap_or(false),
             browser: file.browser.filter(|browser| !browser.trim().is_empty()),
             reader_margin_horizontal: file

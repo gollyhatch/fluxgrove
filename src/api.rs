@@ -649,6 +649,7 @@ mod tests {
             mark_read: true,
             hide_read_feeds: false,
             hide_read_entries: false,
+			fold_categories: false,
             images: false,
             browser: None,
             reader_margin_horizontal: 1,

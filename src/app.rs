@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     time::{Duration, Instant},
 };
 
@@ -596,6 +596,7 @@ pub struct App {
 
     pub feeds: Vec<Feed>,
     pub categories: Vec<Category>,
+	pub folded_categories: HashSet<CategoryID>,
     pub counters: FeedCounters,
     pub user_id: Option<UserID>,
 
@@ -668,6 +669,7 @@ impl App {
             picker,
             feeds: Vec::new(),
             categories: Vec::new(),
+			folded_categories: HashSet::new(),
             counters: FeedCounters::default(),
             user_id: None,
             selection: Selection::Unread,
@@ -829,6 +831,12 @@ impl App {
                 id: category.id,
                 title: category.title.clone(),
             });
+
+			let folded = self.folded_categories.contains(&category.id);
+			if folded {
+				continue;
+			}
+
             for feed in feeds {
                 rows.push(SidebarRow::Feed {
                     id: feed.id,
@@ -997,6 +1005,10 @@ impl App {
             }
             KeyCode::PageDown => self.full_page_down(),
             KeyCode::PageUp => self.full_page_up(),
+
+			KeyCode::Char('z') if self.focus == Focus::Feeds => {
+				self.toggle_fold();
+			}
 
             KeyCode::Char('h') | KeyCode::Left => self.focus_left(),
             KeyCode::Char('l') | KeyCode::Right => self.focus_right(),
@@ -1938,6 +1950,21 @@ impl App {
         }
     }
 
+	fn toggle_fold(&mut self) {
+		let Some(id) = self.sidebar_rows()
+			.get(self.sidebar_cursor)
+			.and_then(|row| match row {
+				SidebarRow::Category { id, .. } => Some(*id),
+				_ => None,
+			}) else { return; };
+
+		if !self.folded_categories.remove(&id) {
+			self.folded_categories.insert(id);
+		}
+		self.sync_sidebar_cursor();
+		self.dirty = true;
+	}
+
     fn move_entry(&mut self, delta: isize) {
         self.try_move_entry(delta);
     }
@@ -2582,6 +2609,12 @@ impl App {
                     ),
                 );
             }
+
+			if self.config.fold_categories {
+				self.folded_categories
+					.extend(self.categories.iter()
+							.map(|category| category.id));
+			}
         }
 
         let new_feed = self
@@ -2762,6 +2795,7 @@ mod tests {
             mark_read: true,
             hide_read_feeds: false,
             hide_read_entries: false,
+			fold_categories: false,
             images: false,
             browser: None,
             reader_margin_horizontal: 1,
