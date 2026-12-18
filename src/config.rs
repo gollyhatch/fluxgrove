@@ -90,7 +90,7 @@ pub struct Config {
     pub mark_read: bool,
     pub hide_read_feeds: bool,
     pub hide_read_entries: bool,
-	pub fold_categories: bool,
+    pub fold_categories: bool,
     pub images: bool,
     pub browser: Option<String>,
     pub reader_margin_horizontal: u16,
@@ -109,7 +109,7 @@ struct FileConfig {
     mark_read: Option<bool>,
     hide_read_feeds: Option<bool>,
     hide_read_entries: Option<bool>,
-	fold_categories: Option<bool>,
+    fold_categories: Option<bool>,
     images: Option<bool>,
     browser: Option<String>,
     reader_margin_horizontal: Option<u16>,
@@ -142,8 +142,7 @@ impl Config {
             .or(file.url)
             .ok_or_else(|| missing_config_error(&path, "url"))?;
 
-        let cli_token =
-            cli.token.clone().filter(|token| !token.trim().is_empty());
+        let cli_token = cli.token.clone().filter(|token| !token.trim().is_empty());
         let cli_username = cli
             .username
             .clone()
@@ -154,9 +153,8 @@ impl Config {
             .filter(|password| !password.trim().is_empty());
         // Credentials given on the command line (or through their environment
         // variables) outrank the config file, including its token.
-        let cli_credentials = cli_token.is_some()
-            || cli_username.is_some()
-            || cli_password.is_some();
+        let cli_credentials =
+            cli_token.is_some() || cli_username.is_some() || cli_password.is_some();
         let token = if cli_credentials && cli_token.is_none() {
             None
         } else {
@@ -172,13 +170,9 @@ impl Config {
 
         let auth = match (token, username, password) {
             (Some(token), _, _) => Auth::Token(token),
-            (None, Some(username), Some(password)) => {
-                Auth::Password { username, password }
-            }
+            (None, Some(username), Some(password)) => Auth::Password { username, password },
             (None, Some(_), None) => {
-                bail!(
-                    "a Miniflux password is required when using username authentication"
-                )
+                bail!("a Miniflux password is required when using username authentication")
             }
             (None, None, _) => {
                 return Err(missing_config_error(
@@ -188,8 +182,8 @@ impl Config {
             }
         };
 
-        let mut url = Url::parse(url.trim())
-            .with_context(|| format!("invalid Miniflux URL: {url}"))?;
+        let mut url =
+            Url::parse(url.trim()).with_context(|| format!("invalid Miniflux URL: {url}"))?;
         if !matches!(url.scheme(), "http" | "https") {
             bail!("the Miniflux URL must start with http:// or https://");
         }
@@ -217,7 +211,7 @@ impl Config {
             mark_read: file.mark_read.unwrap_or(true),
             hide_read_feeds: file.hide_read_feeds.unwrap_or(false),
             hide_read_entries: file.hide_read_entries.unwrap_or(false),
-			fold_categories: file.fold_categories.unwrap_or(false),
+            fold_categories: file.fold_categories.unwrap_or(false),
             images: file.images.unwrap_or(false),
             browser: file.browser.filter(|browser| !browser.trim().is_empty()),
             reader_margin_horizontal: file
@@ -237,14 +231,12 @@ fn read_file(path: &Path, required: bool) -> Result<FileConfig> {
             return Ok(FileConfig::default());
         }
         Err(error) => {
-            return Err(error).with_context(|| {
-                format!("could not read configuration file {}", path.display())
-            });
+            return Err(error)
+                .with_context(|| format!("could not read configuration file {}", path.display()));
         }
     };
-    toml::from_str(&raw).with_context(|| {
-        format!("could not parse configuration file {}", path.display())
-    })
+    toml::from_str(&raw)
+        .with_context(|| format!("could not parse configuration file {}", path.display()))
 }
 
 fn missing_config_error(path: &Path, field: &str) -> anyhow::Error {
@@ -303,15 +295,12 @@ mod tests {
 
     #[test]
     fn images_default_off_and_can_be_enabled() {
-        let file = TempConfig::new(
-            "url = \"https://reader.example.com\"\ntoken = \"t\"\n",
-        );
+        let file = TempConfig::new("url = \"https://reader.example.com\"\ntoken = \"t\"\n");
         let config = Config::load(&cli(Some(file.0.clone()))).expect("load");
         assert!(!config.images);
 
-        let file = TempConfig::new(
-            "url = \"https://reader.example.com\"\ntoken = \"t\"\nimages = true\n",
-        );
+        let file =
+            TempConfig::new("url = \"https://reader.example.com\"\ntoken = \"t\"\nimages = true\n");
         let config = Config::load(&cli(Some(file.0.clone()))).expect("load");
         assert!(config.images);
     }
@@ -349,9 +338,8 @@ mod tests {
 
     #[test]
     fn command_line_credentials_override_the_file_token() {
-        let file = TempConfig::new(
-            "url = \"https://reader.example.com\"\ntoken = \"file-token\"\n",
-        );
+        let file =
+            TempConfig::new("url = \"https://reader.example.com\"\ntoken = \"file-token\"\n");
         let mut cli = cli(Some(file.0.clone()));
         cli.username = Some("alice".to_string());
         cli.password = Some("secret".to_string());
@@ -367,22 +355,17 @@ mod tests {
 
     #[test]
     fn file_token_is_used_when_no_credentials_are_given() {
-        let file = TempConfig::new(
-            "url = \"https://reader.example.com\"\ntoken = \"file-token\"\n",
-        );
+        let file =
+            TempConfig::new("url = \"https://reader.example.com\"\ntoken = \"file-token\"\n");
 
-        let config = Config::load(&cli(Some(file.0.clone())))
-            .expect("config should load");
+        let config = Config::load(&cli(Some(file.0.clone()))).expect("config should load");
 
-        assert!(
-            matches!(config.auth, Auth::Token(token) if token == "file-token")
-        );
+        assert!(matches!(config.auth, Auth::Token(token) if token == "file-token"));
     }
 
     #[test]
     fn a_missing_explicit_config_file_is_an_error() {
-        let path =
-            std::env::temp_dir().join("fluxgrove-definitely-missing.toml");
+        let path = std::env::temp_dir().join("fluxgrove-definitely-missing.toml");
         let _ = fs::remove_file(&path);
 
         assert!(Config::load(&cli(Some(path))).is_err());
@@ -390,9 +373,7 @@ mod tests {
 
     #[test]
     fn browser_is_optional_and_ignores_blank_values() {
-        let file = TempConfig::new(
-            "url = \"https://reader.example.com\"\ntoken = \"t\"\n",
-        );
+        let file = TempConfig::new("url = \"https://reader.example.com\"\ntoken = \"t\"\n");
         let config = Config::load(&cli(Some(file.0.clone()))).expect("load");
         assert_eq!(config.browser, None);
 
@@ -400,10 +381,7 @@ mod tests {
             "url = \"https://reader.example.com\"\ntoken = \"t\"\nbrowser = \"firefox --new-window %s\"\n",
         );
         let config = Config::load(&cli(Some(file.0.clone()))).expect("load");
-        assert_eq!(
-            config.browser.as_deref(),
-            Some("firefox --new-window %s")
-        );
+        assert_eq!(config.browser.as_deref(), Some("firefox --new-window %s"));
 
         let file = TempConfig::new(
             "url = \"https://reader.example.com\"\ntoken = \"t\"\nbrowser = \"  \"\n",
@@ -414,9 +392,7 @@ mod tests {
 
     #[test]
     fn reader_margins_default_to_one_space_and_no_lines() {
-        let file = TempConfig::new(
-            "url = \"https://reader.example.com\"\ntoken = \"t\"\n",
-        );
+        let file = TempConfig::new("url = \"https://reader.example.com\"\ntoken = \"t\"\n");
         let config = Config::load(&cli(Some(file.0.clone()))).expect("load");
         assert_eq!(config.reader_margin_horizontal, 1);
         assert_eq!(config.reader_margin_vertical, 0);

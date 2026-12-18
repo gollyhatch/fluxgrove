@@ -4,8 +4,8 @@ use anyhow::{Context, Result};
 use miniflux_api::{
     MinifluxApi,
     models::{
-        Category, CategoryID, Entry, EntryFilter, EntryID, EntryStatus, Feed,
-        FeedCounters, FeedID, OrderBy, OrderDirection, Subscription, UserID,
+        Category, CategoryID, Entry, EntryFilter, EntryID, EntryStatus, Feed, FeedCounters, FeedID,
+        OrderBy, OrderDirection, Subscription, UserID,
     },
 };
 use reqwest::Client;
@@ -169,15 +169,11 @@ pub struct ApiClient {
 impl ApiClient {
     pub fn new(config: &Config) -> Result<Self> {
         let api = match &config.auth {
-            Auth::Token(token) => {
-                MinifluxApi::new_from_token(&config.url, token.clone())
-                    .context("could not use the Miniflux API token")?
+            Auth::Token(token) => MinifluxApi::new_from_token(&config.url, token.clone())
+                .context("could not use the Miniflux API token")?,
+            Auth::Password { username, password } => {
+                MinifluxApi::new(&config.url, username.clone(), password.clone())
             }
-            Auth::Password { username, password } => MinifluxApi::new(
-                &config.url,
-                username.clone(),
-                password.clone(),
-            ),
         };
 
         let http = Client::builder()
@@ -213,15 +209,13 @@ impl ApiClient {
         {
             anyhow::bail!("image is larger than {MAX_IMAGE_BYTES} bytes");
         }
-        let bytes =
-            response.bytes().await.context("could not read the image")?;
+        let bytes = response.bytes().await.context("could not read the image")?;
         if bytes.len() as u64 > MAX_IMAGE_BYTES {
             anyhow::bail!("image is larger than {MAX_IMAGE_BYTES} bytes");
         }
         let image = tokio::task::spawn_blocking(move || {
             let mut reader =
-                image::ImageReader::new(std::io::Cursor::new(bytes))
-                    .with_guessed_format()?;
+                image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
             let mut limits = image::Limits::default();
             limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
             limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
@@ -239,21 +233,14 @@ impl ApiClient {
     ///
     /// `MinifluxApi::update_feed` cannot express every field, so this sends the
     /// documented payload with the same authentication the crate uses.
-    async fn update_feed(
-        &self,
-        id: FeedID,
-        changes: &FeedUpdate,
-    ) -> Result<Feed> {
+    async fn update_feed(&self, id: FeedID, changes: &FeedUpdate) -> Result<Feed> {
         let url = self.base_url.join(&format!("v1/feeds/{id}"))?;
         let request = self.http.put(url).json(changes);
         let request = match &self.auth {
             Auth::Token(token) => request.header("X-Auth-Token", token),
-            Auth::Password { username, password } => {
-                request.basic_auth(username, Some(password))
-            }
+            Auth::Password { username, password } => request.basic_auth(username, Some(password)),
         };
-        let response =
-            request.send().await.context("could not reach Miniflux")?;
+        let response = request.send().await.context("could not reach Miniflux")?;
         let status = response.status();
         if !status.is_success() {
             let body = response.text().await.unwrap_or_default();
@@ -290,17 +277,11 @@ impl ApiClient {
         })
     }
 
-    async fn run(
-        &self,
-        command: ApiCommand,
-        events: &mpsc::UnboundedSender<ApiEvent>,
-    ) {
+    async fn run(&self, command: ApiCommand, events: &mpsc::UnboundedSender<ApiEvent>) {
         match command {
             ApiCommand::Bootstrap => match self.bootstrap().await {
                 Ok(data) => send(events, ApiEvent::Bootstrap(Box::new(data))),
-                Err(error) => {
-                    send_error(events, "Could not load Miniflux data", error)
-                }
+                Err(error) => send_error(events, "Could not load Miniflux data", error),
             },
             ApiCommand::LoadEntries { filter, generation } => {
                 match self.api.get_entry_batch(&filter, &self.http).await {
@@ -308,17 +289,11 @@ impl ApiClient {
                         events,
                         ApiEvent::Entries {
                             generation,
-                            entries: batch
-                                .entries
-                                .into_iter()
-                                .map(decode_entry)
-                                .collect(),
+                            entries: batch.entries.into_iter().map(decode_entry).collect(),
                             total: batch.total,
                         },
                     ),
-                    Err(error) => {
-                        send_error(events, "Could not load entries", error)
-                    }
+                    Err(error) => send_error(events, "Could not load entries", error),
                 }
             }
             ApiCommand::SetRead { id, read } => {
@@ -352,29 +327,19 @@ impl ApiClient {
                                 starred: entry.starred,
                             },
                         ),
-                        Err(error) => send_error(
-                            events,
-                            "Could not confirm the bookmark",
-                            error,
-                        ),
+                        Err(error) => send_error(events, "Could not confirm the bookmark", error),
                     },
                     Err(error) => {
-                        send_error(
-                            events,
-                            "Could not update the bookmark",
-                            error,
-                        );
+                        send_error(events, "Could not update the bookmark", error);
                     }
                 }
             }
-            ApiCommand::SaveEntry { id } => {
-                match self.api.save_entry(id, &self.http).await {
-                    Ok(()) => send(events, ApiEvent::Saved),
-                    Err(error) => {
-                        send_error(events, "Could not save the entry", error);
-                    }
+            ApiCommand::SaveEntry { id } => match self.api.save_entry(id, &self.http).await {
+                Ok(()) => send(events, ApiEvent::Saved),
+                Err(error) => {
+                    send_error(events, "Could not save the entry", error);
                 }
-            }
+            },
             ApiCommand::DiscoverFeeds { url, category_id } => {
                 match self
                     .api
@@ -398,63 +363,36 @@ impl ApiClient {
                 }
             }
             ApiCommand::CreateFeed { url, category_id } => {
-                match self.api.create_feed(&url, category_id, &self.http).await
-                {
-                    Ok(feed_id) => {
-                        send(events, ApiEvent::FeedCreated { feed_id })
-                    }
+                match self.api.create_feed(&url, category_id, &self.http).await {
+                    Ok(feed_id) => send(events, ApiEvent::FeedCreated { feed_id }),
                     Err(error) => {
-                        send_error(
-                            events,
-                            "Could not subscribe to the feed",
-                            error,
-                        );
+                        send_error(events, "Could not subscribe to the feed", error);
                     }
                 }
             }
-            ApiCommand::UpdateFeed { id, changes } => {
-                match self.update_feed(id, &changes).await {
-                    Ok(feed) => send(
-                        events,
-                        ApiEvent::FeedUpdated(Box::new(decode_feed(feed))),
-                    ),
-                    Err(error) => {
-                        send_error(events, "Could not update the feed", error);
-                    }
+            ApiCommand::UpdateFeed { id, changes } => match self.update_feed(id, &changes).await {
+                Ok(feed) => send(events, ApiEvent::FeedUpdated(Box::new(decode_feed(feed)))),
+                Err(error) => {
+                    send_error(events, "Could not update the feed", error);
                 }
-            }
-            ApiCommand::DeleteFeed { id } => {
-                match self.api.delete_feed(id, &self.http).await {
-                    Ok(()) => {
-                        send(events, ApiEvent::FeedDeleted { feed_id: id })
-                    }
-                    Err(error) => {
-                        send_error(
-                            events,
-                            "Could not unsubscribe from the feed",
-                            error,
-                        );
-                    }
+            },
+            ApiCommand::DeleteFeed { id } => match self.api.delete_feed(id, &self.http).await {
+                Ok(()) => send(events, ApiEvent::FeedDeleted { feed_id: id }),
+                Err(error) => {
+                    send_error(events, "Could not unsubscribe from the feed", error);
                 }
-            }
+            },
             ApiCommand::UpdateCategory { id, title } => {
                 match self.api.update_category(id, &title, &self.http).await {
                     Ok(category) => send(
                         events,
-                        ApiEvent::CategoryUpdated(Box::new(decode_category(
-                            category,
-                        ))),
+                        ApiEvent::CategoryUpdated(Box::new(decode_category(category))),
                     ),
-                    Err(error) => send_error(
-                        events,
-                        "Could not rename the category",
-                        error,
-                    ),
+                    Err(error) => send_error(events, "Could not rename the category", error),
                 }
             }
             ApiCommand::FetchContent { id } => {
-                match self.api.fetch_entry_content(id, false, &self.http).await
-                {
+                match self.api.fetch_entry_content(id, false, &self.http).await {
                     Ok(fetched) => send(
                         events,
                         ApiEvent::FetchedContent {
@@ -464,42 +402,26 @@ impl ApiClient {
                         },
                     ),
                     Err(error) => {
-                        send_error(
-                            events,
-                            "Could not fetch the original content",
-                            error,
-                        );
+                        send_error(events, "Could not fetch the original content", error);
                     }
                 }
             }
             ApiCommand::MarkAllRead { scope } => {
                 let result = match scope {
-                    MarkAllScope::User(id) => {
-                        self.api.mark_user_as_read(id, &self.http).await
-                    }
+                    MarkAllScope::User(id) => self.api.mark_user_as_read(id, &self.http).await,
                     MarkAllScope::Category(id) => {
                         self.api.mark_category_as_read(id, &self.http).await
                     }
-                    MarkAllScope::Feed(id) => {
-                        self.api.mark_feed_as_read(id, &self.http).await
-                    }
+                    MarkAllScope::Feed(id) => self.api.mark_feed_as_read(id, &self.http).await,
                     MarkAllScope::Entries(ids) => {
                         self.api
-                            .update_entries_status(
-                                ids,
-                                EntryStatus::Read,
-                                &self.http,
-                            )
+                            .update_entries_status(ids, EntryStatus::Read, &self.http)
                             .await
                     }
                 };
                 match result {
                     Ok(()) => send(events, ApiEvent::MarkedAllRead),
-                    Err(error) => send_error(
-                        events,
-                        "Could not mark entries as read",
-                        error,
-                    ),
+                    Err(error) => send_error(events, "Could not mark entries as read", error),
                 }
             }
             ApiCommand::LoadImage { url } => {
@@ -510,31 +432,18 @@ impl ApiClient {
                 send(events, ApiEvent::ImageLoaded { url, result });
             }
             ApiCommand::Refresh => {
-                if let Err(error) = self.api.refresh_all_feeds(&self.http).await
-                {
-                    send_error(
-                        events,
-                        "Could not ask Miniflux to refresh feeds",
-                        error,
-                    );
+                if let Err(error) = self.api.refresh_all_feeds(&self.http).await {
+                    send_error(events, "Could not ask Miniflux to refresh feeds", error);
                 } else {
                     send(
                         events,
-                        ApiEvent::Notice(
-                            "Feeds are refreshing in the background…".into(),
-                        ),
+                        ApiEvent::Notice("Feeds are refreshing in the background…".into()),
                     );
                 }
                 tokio::time::sleep(Duration::from_millis(900)).await;
                 match self.bootstrap().await {
-                    Ok(data) => {
-                        send(events, ApiEvent::Bootstrap(Box::new(data)))
-                    }
-                    Err(error) => send_error(
-                        events,
-                        "Could not reload Miniflux data",
-                        error,
-                    ),
+                    Ok(data) => send(events, ApiEvent::Bootstrap(Box::new(data))),
+                    Err(error) => send_error(events, "Could not reload Miniflux data", error),
                 }
             }
         }
@@ -649,7 +558,7 @@ mod tests {
             mark_read: true,
             hide_read_feeds: false,
             hide_read_entries: false,
-			fold_categories: false,
+            fold_categories: false,
             images: false,
             browser: None,
             reader_margin_horizontal: 1,
@@ -660,35 +569,29 @@ mod tests {
     /// Serve the two requests a bookmark toggle makes: the PUT toggle, then the
     /// GET that reports the entry's actual state. Each response closes the
     /// connection so reqwest cannot pipeline them over one socket.
-    async fn serve_bookmark_flow(
-        listener: TcpListener,
-        entry: serde_json::Value,
-    ) -> Vec<String> {
+    async fn serve_bookmark_flow(listener: TcpListener, entry: serde_json::Value) -> Vec<String> {
         let mut requests = Vec::new();
         for _ in 0..2 {
             let (mut socket, _) = listener.accept().await.expect("accept");
             let mut buffer = vec![0u8; 8192];
             let read = socket.read(&mut buffer).await.expect("read request");
             let request = String::from_utf8_lossy(&buffer[..read]);
-            let request_line =
-                request.lines().next().unwrap_or_default().to_string();
-            let response =
-                if request_line.starts_with("PUT /v1/entries/42/bookmark ") {
-                    "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
-                        .to_string()
-                } else if request_line.starts_with("GET /v1/entries/42 ") {
-                    let body = entry.to_string();
-                    format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+            let request_line = request.lines().next().unwrap_or_default().to_string();
+            let response = if request_line.starts_with("PUT /v1/entries/42/bookmark ") {
+                "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".to_string()
+            } else if request_line.starts_with("GET /v1/entries/42 ") {
+                let body = entry.to_string();
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
                      Content-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        body.len(),
-                        body
-                    )
-                } else {
-                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\
+                    body.len(),
+                    body
+                )
+            } else {
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\
                  Connection: close\r\n\r\n"
-                        .to_string()
-                };
+                    .to_string()
+            };
             socket
                 .write_all(response.as_bytes())
                 .await
@@ -733,12 +636,10 @@ mod tests {
             .await
             .expect("bind test server");
         let address = listener.local_addr().expect("server address");
-        let server =
-            tokio::spawn(serve_bookmark_flow(listener, entry_json(true)));
+        let server = tokio::spawn(serve_bookmark_flow(listener, entry_json(true)));
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
         let (events, mut received) = mpsc::unbounded_channel();
         client
             .run(ApiCommand::ToggleStarred { id: EntryID(42) }, &events)
@@ -762,18 +663,14 @@ mod tests {
         assert!(requests[1].starts_with("GET /v1/entries/42 "));
     }
 
-    async fn read_http_request(
-        socket: &mut tokio::net::TcpStream,
-    ) -> (String, String) {
+    async fn read_http_request(socket: &mut tokio::net::TcpStream) -> (String, String) {
         let mut data = Vec::new();
         let mut chunk = [0u8; 2048];
         let header_end = loop {
             let read = socket.read(&mut chunk).await.expect("read request");
             assert!(read > 0, "connection closed before the headers");
             data.extend_from_slice(&chunk[..read]);
-            if let Some(index) =
-                data.windows(4).position(|window| window == b"\r\n\r\n")
-            {
+            if let Some(index) = data.windows(4).position(|window| window == b"\r\n\r\n") {
                 break index + 4;
             }
         };
@@ -791,9 +688,7 @@ mod tests {
             assert!(read > 0, "connection closed before the body");
             data.extend_from_slice(&chunk[..read]);
         }
-        let body =
-            String::from_utf8_lossy(&data[header_end..header_end + length])
-                .to_string();
+        let body = String::from_utf8_lossy(&data[header_end..header_end + length]).to_string();
         (headers, body)
     }
 
@@ -814,8 +709,7 @@ mod tests {
     ) -> (String, Option<String>, String) {
         let (mut socket, _) = listener.accept().await.expect("accept");
         let (headers, body) = read_http_request(&mut socket).await;
-        let request_line =
-            headers.lines().next().unwrap_or_default().to_string();
+        let request_line = headers.lines().next().unwrap_or_default().to_string();
         let token = headers.lines().find_map(|line| {
             let (name, value) = line.split_once(':')?;
             name.eq_ignore_ascii_case("x-auth-token")
@@ -841,12 +735,10 @@ mod tests {
             .await
             .expect("bind test server");
         let address = listener.local_addr().expect("server address");
-        let server =
-            tokio::spawn(serve_feed_update(listener, feed_json("Updated")));
+        let server = tokio::spawn(serve_feed_update(listener, feed_json("Updated")));
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
         let changes = FeedUpdate {
             title: "Renamed".to_string(),
             category_id: CategoryID(3),
@@ -881,15 +773,13 @@ mod tests {
             "unexpected event: {event:?}"
         );
 
-        let (request_line, token, body) =
-            tokio::time::timeout(Duration::from_secs(5), server)
-                .await
-                .expect("server finished")
-                .expect("server task");
+        let (request_line, token, body) = tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .expect("server finished")
+            .expect("server task");
         assert_eq!(request_line, "PUT /v1/feeds/42 HTTP/1.1");
         assert_eq!(token.as_deref(), Some("test-token"));
-        let payload: serde_json::Value =
-            serde_json::from_str(&body).expect("JSON request body");
+        let payload: serde_json::Value = serde_json::from_str(&body).expect("JSON request body");
         for field in [
             "title",
             "category_id",
@@ -925,20 +815,16 @@ mod tests {
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.expect("accept");
             let (headers, _body) = read_http_request(&mut socket).await;
-            let request_line =
-                headers.lines().next().unwrap_or_default().to_string();
+            let request_line = headers.lines().next().unwrap_or_default().to_string();
             socket
-                .write_all(
-                    b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n",
-                )
+                .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
                 .await
                 .expect("write response");
             request_line
         });
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
         let (events, mut received) = mpsc::unbounded_channel();
         client
             .run(ApiCommand::DeleteFeed { id: FeedID(42) }, &events)
@@ -969,8 +855,7 @@ mod tests {
         ));
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
         let (events, mut received) = mpsc::unbounded_channel();
         client
             .run(
@@ -990,14 +875,12 @@ mod tests {
             other => panic!("unexpected event: {other:?}"),
         }
 
-        let (request_line, _token, body) =
-            tokio::time::timeout(Duration::from_secs(5), server)
-                .await
-                .expect("server finished")
-                .expect("server task");
+        let (request_line, _token, body) = tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .expect("server finished")
+            .expect("server task");
         assert_eq!(request_line, "PUT /v1/categories/3 HTTP/1.1");
-        let payload: serde_json::Value =
-            serde_json::from_str(&body).expect("JSON request body");
+        let payload: serde_json::Value = serde_json::from_str(&body).expect("JSON request body");
         assert_eq!(payload["title"], "Renamed");
     }
 
@@ -1009,16 +892,12 @@ mod tests {
         let address = listener.local_addr().expect("server address");
         let mut png = Vec::new();
         image::RgbaImage::from_pixel(2, 1, image::Rgba([10, 20, 30, 255]))
-            .write_to(
-                &mut std::io::Cursor::new(&mut png),
-                image::ImageFormat::Png,
-            )
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
             .expect("encode PNG");
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.expect("accept");
             let (headers, _body) = read_http_request(&mut socket).await;
-            let request_line =
-                headers.lines().next().unwrap_or_default().to_string();
+            let request_line = headers.lines().next().unwrap_or_default().to_string();
             let reply = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n\
                  Content-Length: {}\r\nConnection: close\r\n\r\n",
@@ -1033,8 +912,7 @@ mod tests {
         });
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
         let url = format!("http://{address}/pic.png");
         let (events, mut received) = mpsc::unbounded_channel();
         client
@@ -1050,10 +928,7 @@ mod tests {
                 let image = result.expect("decoded image");
                 assert_eq!((image.width(), image.height()), (2, 1));
                 let rgba = image.to_rgba8();
-                assert_eq!(
-                    rgba.as_raw(),
-                    &[10, 20, 30, 255, 10, 20, 30, 255]
-                );
+                assert_eq!(rgba.as_raw(), &[10, 20, 30, 255, 10, 20, 30, 255]);
             }
             other => panic!("unexpected event: {other:?}"),
         }
@@ -1074,8 +949,7 @@ mod tests {
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.expect("accept");
             let (headers, _body) = read_http_request(&mut socket).await;
-            let request_line =
-                headers.lines().next().unwrap_or_default().to_string();
+            let request_line = headers.lines().next().unwrap_or_default().to_string();
             let body = serde_json::json!({
                 "reads": {"1": 4},
                 "unreads": {"1": 2, "2": 3}
@@ -1095,8 +969,7 @@ mod tests {
         });
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
 
         let count = client.unread_count().await.expect("unread count");
         assert_eq!(count, 5);
@@ -1108,14 +981,10 @@ mod tests {
         assert_eq!(request_line, "GET /v1/feeds/counters HTTP/1.1");
     }
 
-    async fn serve_json_once(
-        listener: TcpListener,
-        response: serde_json::Value,
-    ) -> String {
+    async fn serve_json_once(listener: TcpListener, response: serde_json::Value) -> String {
         let (mut socket, _) = listener.accept().await.expect("accept");
         let (headers, _body) = read_http_request(&mut socket).await;
-        let request_line =
-            headers.lines().next().unwrap_or_default().to_string();
+        let request_line = headers.lines().next().unwrap_or_default().to_string();
         let body = response.to_string();
         let reply = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
@@ -1144,8 +1013,7 @@ mod tests {
         ));
 
         let client =
-            ApiClient::new(&test_config(&format!("http://{address}/")))
-                .expect("api client");
+            ApiClient::new(&test_config(&format!("http://{address}/"))).expect("api client");
         let (events, mut received) = mpsc::unbounded_channel();
         client
             .run(
@@ -1241,8 +1109,7 @@ mod tests {
 
     #[test]
     fn feed_filter_and_search_are_combined() {
-        let filter =
-            entry_filter(&Selection::Feed(FeedID(42)), "rust", 100, false);
+        let filter = entry_filter(&Selection::Feed(FeedID(42)), "rust", 100, false);
         assert_eq!(filter.feed_id, Some(FeedID(42)));
         assert_eq!(filter.search.as_deref(), Some("rust"));
         assert_eq!(filter.limit, Some(100));

@@ -39,9 +39,7 @@ async fn main() -> Result<()> {
     }
 
     let requested_theme = config.theme.clone();
-    let (theme_id, theme, warning) = match opaline::builtins::load_by_name(
-        &requested_theme,
-    ) {
+    let (theme_id, theme, warning) = match opaline::builtins::load_by_name(&requested_theme) {
         Some(theme) => (requested_theme, theme, None),
         None => (
             DEFAULT_THEME.to_string(),
@@ -107,8 +105,7 @@ async fn run(
 fn list_themes() {
     use std::io::Write;
 
-    let mut themes: Vec<&(&str, &str)> =
-        opaline::builtins::builtin_names().iter().collect();
+    let mut themes: Vec<&(&str, &str)> = opaline::builtins::builtin_names().iter().collect();
     themes.sort_by_key(|(_, name)| name.to_lowercase());
 
     let stdout = std::io::stdout();

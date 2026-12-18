@@ -25,8 +25,7 @@ pub fn article_parts(text: &str) -> Vec<ArticlePart> {
     let mut is_image = false;
     for segment in text.split(IMAGE_MARKER) {
         if is_image {
-            let (url, alt) =
-                segment.split_once(IMAGE_SEPARATOR).unwrap_or((segment, ""));
+            let (url, alt) = segment.split_once(IMAGE_SEPARATOR).unwrap_or((segment, ""));
             if !url.is_empty() {
                 parts.push(ArticlePart::Image {
                     url: url.to_string(),
@@ -70,17 +69,13 @@ pub fn html_to_text(html: &str) -> String {
 
     // A very large render width keeps html2text from hard-wrapping the article;
     // the reader pane does its own wrapping so it can follow terminal resizes.
-    let text = html2text::from_read_with_decorator(
-        html.as_bytes(),
-        1_000,
-        ArticleDecorator,
-    )
-    .unwrap_or_else(|_| {
-        html.replace("<br>", "\n")
-            .replace("<br/>", "\n")
-            .replace("<br />", "\n")
-            .replace("</p>", "\n\n")
-    });
+    let text = html2text::from_read_with_decorator(html.as_bytes(), 1_000, ArticleDecorator)
+        .unwrap_or_else(|_| {
+            html.replace("<br>", "\n")
+                .replace("<br/>", "\n")
+                .replace("<br />", "\n")
+                .replace("</p>", "\n\n")
+        });
 
     compact_blank_lines(&text)
 }
@@ -94,10 +89,7 @@ struct ArticleDecorator;
 impl TextDecorator for ArticleDecorator {
     type Annotation = ();
 
-    fn decorate_link_start(
-        &mut self,
-        _url: &str,
-    ) -> (String, Self::Annotation) {
+    fn decorate_link_start(&mut self, _url: &str) -> (String, Self::Annotation) {
         (String::new(), ())
     }
 
@@ -140,15 +132,9 @@ impl TextDecorator for ArticleDecorator {
     fn decorate_preformat_first(&self) -> Self::Annotation {}
     fn decorate_preformat_cont(&self) -> Self::Annotation {}
 
-    fn decorate_image(
-        &mut self,
-        src: &str,
-        title: &str,
-    ) -> (String, Self::Annotation) {
+    fn decorate_image(&mut self, src: &str, title: &str) -> (String, Self::Annotation) {
         (
-            format!(
-                "{IMAGE_MARKER}{src}{IMAGE_SEPARATOR}{title}{IMAGE_MARKER}"
-            ),
+            format!("{IMAGE_MARKER}{src}{IMAGE_SEPARATOR}{title}{IMAGE_MARKER}"),
             (),
         )
     }
@@ -272,8 +258,7 @@ pub fn wrap_text(text: &str, width: usize) -> Vec<String> {
                 let mut chunk = String::new();
                 let mut chunk_width = 0usize;
                 for ch in word.chars() {
-                    let ch_width =
-                        UnicodeWidthChar::width(ch).unwrap_or(0).max(1);
+                    let ch_width = UnicodeWidthChar::width(ch).unwrap_or(0).max(1);
                     if chunk_width > 0 && chunk_width + ch_width > available {
                         lines.push(format!("{indent}{chunk}"));
                         chunk.clear();
@@ -341,17 +326,12 @@ pub fn format_datetime(when: DateTime<Utc>) -> String {
 /// A browser configured with the `browser` setting wins over `$BROWSER`;
 /// otherwise `$BROWSER` is honoured when set, and finally the platform opener
 /// is used.
-pub fn open_in_browser(
-    url: &str,
-    configured_browser: Option<&str>,
-) -> std::io::Result<()> {
+pub fn open_in_browser(url: &str, configured_browser: Option<&str>) -> std::io::Result<()> {
     let configured = configured_browser
         .map(std::ffi::OsStr::new)
         .and_then(|browser| browser_command(browser, url));
-    let from_env = || {
-        std::env::var_os("BROWSER")
-            .and_then(|browser| browser_command(&browser, url))
-    };
+    let from_env =
+        || std::env::var_os("BROWSER").and_then(|browser| browser_command(&browser, url));
 
     if let Some((program, args)) = configured.or_else(from_env) {
         match spawn_detached(&program, &args) {
@@ -430,16 +410,12 @@ fn spawn_detached_strs(program: &str, args: &[&str]) -> std::io::Result<()> {
 
 /// Parse a `$BROWSER` value such as `firefox`, `firefox %s`, or
 /// `firefox:chromium`. Returns the executable and arguments.
-fn browser_command(
-    browser: &std::ffi::OsStr,
-    url: &str,
-) -> Option<(String, Vec<String>)> {
+fn browser_command(browser: &std::ffi::OsStr, url: &str) -> Option<(String, Vec<String>)> {
     let browser = browser.to_string_lossy();
     let first = browser.split(':').find(|part| !part.trim().is_empty())?;
     let mut tokens = first.split_whitespace();
     let program = tokens.next()?.to_string();
-    let mut args: Vec<String> =
-        tokens.map(|token| token.replace("%s", url)).collect();
+    let mut args: Vec<String> = tokens.map(|token| token.replace("%s", url)).collect();
 
     if !args.iter().any(|arg| arg.contains(url)) {
         args.push(url.to_string());
@@ -492,9 +468,9 @@ mod tests {
             "{parts:?}"
         );
         assert!(
-            parts.iter().any(
-                |part| matches!(part, ArticlePart::Text(text) if text.contains("After"))
-            ),
+            parts
+                .iter()
+                .any(|part| matches!(part, ArticlePart::Text(text) if text.contains("After"))),
             "{parts:?}"
         );
         assert!(!article_plain_text(&parts).contains(IMAGE_MARKER));
@@ -503,9 +479,7 @@ mod tests {
     #[test]
     fn decodes_html_entities() {
         assert_eq!(
-            decode_entities(
-                "Rock &#34;n&#34; Roll &amp; &#x27;Jazz&#x27; &mdash; live"
-            ),
+            decode_entities("Rock &#34;n&#34; Roll &amp; &#x27;Jazz&#x27; &mdash; live"),
             "Rock \"n\" Roll & 'Jazz' — live"
         );
         assert_eq!(decode_entities("AT&T stays"), "AT&T stays");

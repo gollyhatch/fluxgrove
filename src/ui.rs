@@ -14,8 +14,8 @@ use ratatui_image::sliced::{SignedPosition, SlicedImage};
 
 use crate::{
     app::{
-        App, FeedField, FeedForm, Focus, LoadedImage, Mode, SearchScope,
-        SidebarRow, StatusKind, TextInput,
+        App, FeedField, FeedForm, Focus, LoadedImage, Mode, SearchScope, SidebarRow, StatusKind,
+        TextInput,
     },
     util,
 };
@@ -163,8 +163,7 @@ fn draw_body(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
             let sidebar_width = (area.width / 4).clamp(22, 30);
             let remaining = area.width - sidebar_width;
             let entries_width = ((remaining as f32) * 0.38) as u16;
-            let entries_width = entries_width
-                .clamp(28, (remaining.saturating_sub(26)).max(28));
+            let entries_width = entries_width.clamp(28, (remaining.saturating_sub(26)).max(28));
             let chunks = Layout::horizontal([
                 Constraint::Length(sidebar_width),
                 Constraint::Length(entries_width),
@@ -177,13 +176,10 @@ fn draw_body(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
             draw_article(frame, app, chunks[2], pal);
         } else {
             let entries_width = ((area.width as f32) * 0.38) as u16;
-            let entries_width = entries_width
-                .clamp(28, (area.width.saturating_sub(26)).max(28));
-            let chunks = Layout::horizontal([
-                Constraint::Length(entries_width),
-                Constraint::Min(26),
-            ])
-            .split(area);
+            let entries_width = entries_width.clamp(28, (area.width.saturating_sub(26)).max(28));
+            let chunks =
+                Layout::horizontal([Constraint::Length(entries_width), Constraint::Min(26)])
+                    .split(area);
 
             draw_entries(frame, app, chunks[0], pal);
             draw_article(frame, app, chunks[1], pal);
@@ -191,35 +187,25 @@ fn draw_body(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     } else if area.width >= 66 {
         if app.show_library && app.focus == Focus::Feeds {
             let sidebar_width = 24.min(area.width / 3);
-            let chunks = Layout::horizontal([
-                Constraint::Length(sidebar_width),
-                Constraint::Min(24),
-            ])
-            .split(area);
+            let chunks =
+                Layout::horizontal([Constraint::Length(sidebar_width), Constraint::Min(24)])
+                    .split(area);
             draw_feeds(frame, app, chunks[0], pal);
             draw_entries(frame, app, chunks[1], pal);
         } else {
             let entries_width = ((area.width as f32) * 0.40) as u16;
-            let chunks = Layout::horizontal([
-                Constraint::Length(entries_width),
-                Constraint::Min(24),
-            ])
-            .split(area);
+            let chunks =
+                Layout::horizontal([Constraint::Length(entries_width), Constraint::Min(24)])
+                    .split(area);
             draw_entries(frame, app, chunks[0], pal);
             draw_article(frame, app, chunks[1], pal);
         }
     } else {
         match app.focus {
-            Focus::Feeds if app.show_library => {
-                draw_feeds(frame, app, area, pal)
-            }
+            Focus::Feeds if app.show_library => draw_feeds(frame, app, area, pal),
             Focus::Entries => draw_entries(frame, app, area, pal),
-            Focus::Article if app.selected_entry().is_some() => {
-                draw_article(frame, app, area, pal)
-            }
-            Focus::Article | Focus::Feeds => {
-                draw_entries(frame, app, area, pal)
-            }
+            Focus::Article if app.selected_entry().is_some() => draw_article(frame, app, area, pal),
+            Focus::Article | Focus::Feeds => draw_entries(frame, app, area, pal),
         }
     }
 }
@@ -259,12 +245,7 @@ fn draw_feeds(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     frame.render_stateful_widget(list, area, &mut app.sidebar_state);
 }
 
-fn sidebar_item(
-    app: &App,
-    row: &SidebarRow,
-    pal: &Palette,
-    width: usize,
-) -> ListItem<'static> {
+fn sidebar_item(app: &App, row: &SidebarRow, pal: &Palette, width: usize) -> ListItem<'static> {
     let (icon, label, style, count) = match row {
         SidebarRow::All => (
             "◆",
@@ -285,7 +266,11 @@ fn sidebar_item(
             None,
         ),
         SidebarRow::Category { id, title } => (
-            if app.folded_categories.contains(id) { "▸" } else { "▾" },
+            if app.folded_categories.contains(id) {
+                "▸"
+            } else {
+                "▾"
+            },
             util::truncate(title, width.saturating_sub(8)),
             pal.heading(),
             Some(app.category_unread(*id)),
@@ -309,8 +294,7 @@ fn sidebar_item(
     let count_width = util::display_width(&count_text);
     let label_width = width.saturating_sub(2 + count_width + 1);
     let label = util::truncate(&label, label_width);
-    let padding =
-        width.saturating_sub(2 + util::display_width(&label) + count_width);
+    let padding = width.saturating_sub(2 + util::display_width(&label) + count_width);
 
     let line = Line::from(vec![
         Span::styled(format!("{icon} "), style),
@@ -333,10 +317,8 @@ fn draw_entries(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     if !app.search.is_empty() {
         entries_heading.push_str(&format!(" /{}", app.search));
     }
-    let entries_title =
-        fitted_title(&entries_heading, Some(&entries_counter), area.width);
-    let block =
-        pane_block(&entries_title, Some(entries_counter), focused, pal, false);
+    let entries_title = fitted_title(&entries_heading, Some(&entries_counter), area.width);
+    let block = pane_block(&entries_title, Some(entries_counter), focused, pal, false);
 
     let inner_height = area.height.saturating_sub(2) as usize;
 
@@ -366,8 +348,7 @@ fn draw_entries(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
         .entries
         .iter()
         .map(|entry| {
-            let (item, height) =
-                entry_item(entry, pal, inner_width, max_item_height);
+            let (item, height) = entry_item(entry, pal, inner_width, max_item_height);
             total_height += height;
             item
         })
@@ -375,9 +356,8 @@ fn draw_entries(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
 
     // Items have different heights because titles wrap, so estimate how many
     // entries fit into the viewport for half/full-page navigation.
-    app.entry_page = (inner_height.saturating_mul(items.len())
-        / total_height.max(1))
-    .clamp(1, items.len().max(1));
+    app.entry_page = (inner_height.saturating_mul(items.len()) / total_height.max(1))
+        .clamp(1, items.len().max(1));
 
     app.entry_state.select(Some(app.entry_cursor));
     let highlight = if focused {
@@ -467,8 +447,7 @@ fn entry_item(
             meta.push_str(&format!(" · {} min", entry.reading_time));
         }
         let star = if entry.starred { " · ★" } else { "" };
-        let meta_width =
-            width.saturating_sub(2 + util::display_width(star)).max(1);
+        let meta_width = width.saturating_sub(2 + util::display_width(star)).max(1);
         let mut spans = vec![
             Span::raw("  "),
             Span::styled(util::truncate(&meta, meta_width), pal.dim()),
@@ -490,17 +469,11 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     let content_width = u32::from(area.width)
         .saturating_sub(2 + u32::from(margin_horizontal) * 2)
         .max(1) as u16;
-    let content_height = u32::from(area.height)
-        .saturating_sub(2 + u32::from(margin_vertical) * 2) as u16;
+    let content_height =
+        u32::from(area.height).saturating_sub(2 + u32::from(margin_vertical) * 2) as u16;
     let content = Rect {
-        x: area
-            .x
-            .saturating_add(1)
-            .saturating_add(margin_horizontal),
-        y: area
-            .y
-            .saturating_add(1)
-            .saturating_add(margin_vertical),
+        x: area.x.saturating_add(1).saturating_add(margin_horizontal),
+        y: area.y.saturating_add(1).saturating_add(margin_vertical),
         width: content_width,
         height: content_height,
     }
@@ -508,29 +481,20 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     let inner_width = (content.width as usize).max(1);
     let inner_height = content.height as usize;
 
-    let Some((
-        title,
-        author,
-        feed,
-        published,
-        reading_time,
-        url,
-        tags,
-        starred,
-        unread,
-    )) = app.selected_entry().map(|entry| {
-        (
-            entry.title.clone(),
-            entry.author.clone(),
-            entry.feed.title.clone(),
-            entry.published_at,
-            entry.reading_time,
-            entry.url.clone(),
-            entry.tags.clone(),
-            entry.starred,
-            entry.status == EntryStatus::Unread,
-        )
-    })
+    let Some((title, author, feed, published, reading_time, url, tags, starred, unread)) =
+        app.selected_entry().map(|entry| {
+            (
+                entry.title.clone(),
+                entry.author.clone(),
+                entry.feed.title.clone(),
+                entry.published_at,
+                entry.reading_time,
+                entry.url.clone(),
+                entry.tags.clone(),
+                entry.starred,
+                entry.status == EntryStatus::Unread,
+            )
+        })
     else {
         let block = pane_block("Reader", None, focused, pal, true);
         let paragraph = Paragraph::new("Select an entry to read")
@@ -623,10 +587,7 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
                     paragraph_starts.push(start);
                     if !app.show_images {
                         lines.push(Line::from(Span::styled(
-                            util::truncate(
-                                &format!("[image] {label}"),
-                                inner_width,
-                            ),
+                            util::truncate(&format!("[image] {label}"), inner_width),
                             pal.dim(),
                         )));
                         continue;
@@ -637,16 +598,12 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
                     );
                     match app.images.get_mut(url) {
                         Some(LoadedImage::Ready(image_data)) => {
-                            let size =
-                                image_data.protocol_for(&app.picker, target);
+                            let size = image_data.protocol_for(&app.picker, target);
                             match size {
                                 Some(size) => {
                                     let rows = size.height as usize;
                                     lines.extend(
-                                        std::iter::repeat_with(|| {
-                                            Line::from("")
-                                        })
-                                        .take(rows),
+                                        std::iter::repeat_with(|| Line::from("")).take(rows),
                                     );
                                     images.push(ImagePlacement {
                                         url: url.clone(),
@@ -656,9 +613,7 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
                                 None => {
                                     lines.push(Line::from(Span::styled(
                                         util::truncate(
-                                            &format!(
-                                                "[image unavailable] {label}"
-                                            ),
+                                            &format!("[image unavailable] {label}"),
                                             inner_width,
                                         ),
                                         pal.dim(),
@@ -667,10 +622,7 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
                             }
                         }
                         Some(LoadedImage::Loading) => {
-                            lines.push(Line::from(Span::styled(
-                                "Loading image…",
-                                pal.dim(),
-                            )));
+                            lines.push(Line::from(Span::styled("Loading image…", pal.dim())));
                         }
                         Some(LoadedImage::Failed) => {
                             lines.push(Line::from(Span::styled(
@@ -683,10 +635,7 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
                         }
                         None => {
                             lines.push(Line::from(Span::styled(
-                                util::truncate(
-                                    &format!("[image] {label}"),
-                                    inner_width,
-                                ),
+                                util::truncate(&format!("[image] {label}"), inner_width),
                                 pal.dim(),
                             )));
                         }
@@ -711,20 +660,15 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     };
     let percent_label = format!("{percent}%");
     let reader_title = fitted_title(&title, Some(&percent_label), area.width);
-    let block =
-        pane_block(&reader_title, Some(percent_label), focused, pal, true);
+    let block = pane_block(&reader_title, Some(percent_label), focused, pal, true);
     frame.render_widget(block, area);
 
-    let paragraph = Paragraph::new(lines)
-        .style(pal.panel())
-        .scroll((scroll, 0));
+    let paragraph = Paragraph::new(lines).style(pal.panel()).scroll((scroll, 0));
     frame.render_widget(paragraph, content);
 
     if !content.is_empty() {
         for placement in &images {
-            let Some(LoadedImage::Ready(image_data)) =
-                app.images.get_mut(&placement.url)
-            else {
+            let Some(LoadedImage::Ready(image_data)) = app.images.get_mut(&placement.url) else {
                 continue;
             };
             let Some(protocol) = image_data.protocol() else {
@@ -735,10 +679,7 @@ fn draw_article(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
                 continue;
             };
             let position = SignedPosition { x: 0, y };
-            frame.render_widget(
-                SlicedImage::new(protocol, position),
-                content,
-            );
+            frame.render_widget(SlicedImage::new(protocol, position), content);
         }
     }
 }
@@ -766,8 +707,7 @@ fn pane_block(
     pal: &Palette,
     panel: bool,
 ) -> Block<'static> {
-    let left =
-        Line::from(Span::styled(format!(" {title} "), pal.title(focused)));
+    let left = Line::from(Span::styled(format!(" {title} "), pal.title(focused)));
     let mut block = Block::default()
         .borders(Borders::ALL)
         .border_style(pal.border(focused))
@@ -776,8 +716,7 @@ fn pane_block(
 
     if let Some(right) = right {
         block = block.title_top(
-            Line::from(Span::styled(format!(" {right} "), pal.muted()))
-                .alignment(Alignment::Right),
+            Line::from(Span::styled(format!(" {right} "), pal.muted())).alignment(Alignment::Right),
         );
     }
 
@@ -819,10 +758,7 @@ fn draw_status(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
             Paragraph::new(Line::from(vec![
                 Span::raw(" "),
                 Span::styled(
-                    util::truncate(
-                        &status.text,
-                        area.width.saturating_sub(2) as usize,
-                    ),
+                    util::truncate(&status.text, area.width.saturating_sub(2) as usize),
                     pal.status(status.kind),
                 ),
             ]))
@@ -874,13 +810,10 @@ fn draw_input_prompt(
 ) {
     let prefix_width = util::display_width(prefix);
     let available = (area.width as usize).saturating_sub(prefix_width + 1);
-    let (start, caret) =
-        input_window(input.as_str(), input.cursor(), available);
+    let (start, caret) = input_window(input.as_str(), input.cursor(), available);
     let shown = &input.as_str()[start..];
 
-    let x = area.x
-        + (prefix_width + caret).min(area.width.saturating_sub(1) as usize)
-            as u16;
+    let x = area.x + (prefix_width + caret).min(area.width.saturating_sub(1) as usize) as u16;
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(prefix.to_string(), pal.key()),
@@ -900,22 +833,16 @@ fn draw_keybar(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
             scope: SearchScope::Feeds,
             ..
         } => &[("Enter", "filter"), ("Esc", "cancel"), ("Ctrl-u", "clear")],
-        Mode::Search { .. } => {
-            &[("Enter", "search"), ("Esc", "cancel"), ("Ctrl-u", "clear")]
-        }
+        Mode::Search { .. } => &[("Enter", "search"), ("Esc", "cancel"), ("Ctrl-u", "clear")],
         Mode::Subscribe { .. } => &[
             ("Enter", "discover"),
             ("Esc", "cancel"),
             ("Ctrl-u", "clear"),
         ],
-        Mode::FeedPicker { .. } => {
-            &[("j/k", "select"), ("Enter", "subscribe"), ("Esc", "cancel")]
-        }
+        Mode::FeedPicker { .. } => &[("j/k", "select"), ("Enter", "subscribe"), ("Esc", "cancel")],
         Mode::Help { .. } => &[("j/k", "scroll"), ("q", "close")],
         Mode::Confirm { .. } => &[("y", "confirm"), ("n", "cancel")],
-        Mode::ThemePicker { .. } => {
-            &[("j/k", "preview"), ("Enter", "apply"), ("Esc", "cancel")]
-        }
+        Mode::ThemePicker { .. } => &[("j/k", "preview"), ("Enter", "apply"), ("Esc", "cancel")],
         // These dialogs show their hints inside themselves.
         Mode::EditFeed { .. } | Mode::RenameCategory { .. } => &[],
         Mode::Normal => match app.focus {
@@ -923,7 +850,7 @@ fn draw_keybar(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
                 ("j/k", "select"),
                 ("l", "entries"),
                 ("L", "library"),
-				("z", "toggle fold"),
+                ("z", "toggle fold"),
                 ("n", "new feed"),
                 ("E", "edit feed"),
                 ("/", "filter"),
@@ -1003,10 +930,7 @@ fn draw_keybar(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
         spans.push(Span::styled(*label, pal.muted()));
     }
 
-    frame.render_widget(
-        Paragraph::new(Line::from(spans)).style(pal.panel()),
-        area,
-    );
+    frame.render_widget(Paragraph::new(Line::from(spans)).style(pal.panel()), area);
 }
 
 fn draw_help(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
@@ -1017,8 +941,7 @@ fn draw_help(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     let inner_height = area.height.saturating_sub(2) as usize;
     let lines = help_lines(inner_width, pal);
     let total = lines.len();
-    let max_scroll =
-        total.saturating_sub(inner_height).min(u16::MAX as usize) as u16;
+    let max_scroll = total.saturating_sub(inner_height).min(u16::MAX as usize) as u16;
 
     let scroll = if let Mode::Help { scroll } = &mut app.mode {
         *scroll = (*scroll).min(max_scroll);
@@ -1033,8 +956,7 @@ fn draw_help(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
         .style(pal.panel())
         .title_top(Line::from(Span::styled(" Help ", pal.heading())))
         .title_top(
-            Line::from(Span::styled(" q / Esc close ", pal.muted()))
-                .alignment(Alignment::Right),
+            Line::from(Span::styled(" q / Esc close ", pal.muted())).alignment(Alignment::Right),
         );
 
     frame.render_widget(
@@ -1089,10 +1011,7 @@ fn help_lines(width: usize, pal: &Palette) -> Vec<Line<'static>> {
                 let mut wrapped = wrapped.into_iter();
                 let first = wrapped.next().unwrap_or_default();
                 lines.push(Line::from(vec![
-                    Span::styled(
-                        format!("{indent}{key:<KEY_WIDTH$}"),
-                        pal.key(),
-                    ),
+                    Span::styled(format!("{indent}{key:<KEY_WIDTH$}"), pal.key()),
                     Span::styled(first, pal.text()),
                 ]));
                 for continuation in wrapped {
@@ -1133,7 +1052,7 @@ fn help_rows() -> Vec<HelpRow> {
         Key("L", "show / hide the library pane"),
         Key("1 / 2 / 3", "focus feeds / entries / reader"),
         Key("g / G", "go to top / bottom"),
-		Key("z", "fold / unfold the selected category"),
+        Key("z", "fold / unfold the selected category"),
         Key("n", "subscribe to a website (feeds are detected)"),
         Key("E", "edit the selected feed"),
         Key("f (Feeds)", "hide / show feeds without unread entries"),
@@ -1217,10 +1136,7 @@ fn draw_confirm(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
         .alignment(Alignment::Center),
     ];
 
-    frame.render_widget(
-        Paragraph::new(text).style(pal.panel()).block(block),
-        area,
-    );
+    frame.render_widget(Paragraph::new(text).style(pal.panel()).block(block), area);
 }
 
 fn draw_feed_picker(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
@@ -1236,8 +1152,7 @@ fn draw_feed_picker(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
     // Two content lines per feed plus the border and titles. Never let the
     // popup exceed the frame: a short terminal must still render.
     let max_height = area.height.saturating_sub(2).max(1).min(area.height);
-    let desired_height =
-        subscriptions.len().saturating_mul(2).saturating_add(6);
+    let desired_height = subscriptions.len().saturating_mul(2).saturating_add(6);
     let height = u16::try_from(desired_height)
         .unwrap_or(u16::MAX)
         .min(max_height);
@@ -1272,10 +1187,7 @@ fn draw_feed_picker(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
                     pal.strong(),
                 )),
                 Line::from(Span::styled(
-                    util::truncate(
-                        &format!("{kind} · {}", subscription.url),
-                        inner_width,
-                    ),
+                    util::truncate(&format!("{kind} · {}", subscription.url), inner_width),
                     pal.dim(),
                 )),
             ])
@@ -1343,9 +1255,7 @@ fn feed_field_value(
         FeedField::FetchViaProxy => {
             return (checkbox(form.fetch_via_proxy), false);
         }
-        FeedField::Password
-            if !reveal_password && !form.password.is_empty() =>
-        {
+        FeedField::Password if !reveal_password && !form.password.is_empty() => {
             return ("••••••".to_string(), false);
         }
         _ => {}
@@ -1358,12 +1268,7 @@ fn feed_field_value(
     }
 }
 
-fn draw_feed_editor(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    pal: &Palette,
-) {
+fn draw_feed_editor(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     let Mode::EditFeed {
         form,
         cursor,
@@ -1396,8 +1301,7 @@ fn draw_feed_editor(
             " Enter edit · Ctrl-s save · d unsubscribe · Esc cancel "
         };
         block = block.title_bottom(
-            Line::from(Span::styled(hints, pal.muted()))
-                .alignment(Alignment::Center),
+            Line::from(Span::styled(hints, pal.muted())).alignment(Alignment::Center),
         );
     }
 
@@ -1412,15 +1316,10 @@ fn draw_feed_editor(
         .map(|(index, field)| {
             let selected = index == cursor;
             let is_editing = selected && editing;
-            let (value, muted) =
-                feed_field_value(app, form, *field, is_editing);
+            let (value, muted) = feed_field_value(app, form, *field, is_editing);
             let shown = match (is_editing, form.input(*field)) {
                 (true, Some(input)) => {
-                    let (start, _) = input_window(
-                        input.as_str(),
-                        input.cursor(),
-                        value_width,
-                    );
+                    let (start, _) = input_window(input.as_str(), input.cursor(), value_width);
                     input.as_str()[start..].to_string()
                 }
                 _ => util::truncate(&value, value_width),
@@ -1459,10 +1358,8 @@ fn draw_feed_editor(
     if inner.width > 0 && inner.height > 0 && !overlay_open && editing {
         let field = FeedField::ALL[cursor];
         if let Some(input) = form.input(field) {
-            let (_, caret) =
-                input_window(input.as_str(), input.cursor(), value_width);
-            let offset_x =
-                (label_width + caret).min(inner_width.saturating_sub(1));
+            let (_, caret) = input_window(input.as_str(), input.cursor(), value_width);
+            let offset_x = (label_width + caret).min(inner_width.saturating_sub(1));
             let x = inner.x + offset_x as u16;
             let y = inner.y + (cursor - offset) as u16;
             frame.set_cursor_position((x, y));
@@ -1470,12 +1367,7 @@ fn draw_feed_editor(
     }
 }
 
-fn draw_category_rename(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    pal: &Palette,
-) {
+fn draw_category_rename(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     let Mode::RenameCategory { input, .. } = &app.mode else {
         return;
     };
@@ -1504,8 +1396,7 @@ fn draw_category_rename(
 
     let inner = block.inner(area);
     let available = inner.width.saturating_sub(1) as usize;
-    let (start, caret) =
-        input_window(input.as_str(), input.cursor(), available);
+    let (start, caret) = input_window(input.as_str(), input.cursor(), available);
     let shown = &input.as_str()[start..];
 
     let lines = vec![
@@ -1515,10 +1406,7 @@ fn draw_category_rename(
             Span::styled(shown.to_string(), pal.text()),
         ]),
     ];
-    frame.render_widget(
-        Paragraph::new(lines).style(pal.panel()).block(block),
-        area,
-    );
+    frame.render_widget(Paragraph::new(lines).style(pal.panel()).block(block), area);
 
     if inner.width > 0 && inner.height > 1 {
         let offset_x = (1 + caret).min(inner.width.saturating_sub(1) as usize);
@@ -1526,12 +1414,7 @@ fn draw_category_rename(
     }
 }
 
-fn draw_category_picker(
-    frame: &mut Frame,
-    app: &App,
-    area: Rect,
-    pal: &Palette,
-) {
+fn draw_category_picker(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
     let Mode::EditFeed {
         category_picker: Some(cursor),
         form,
@@ -1584,12 +1467,7 @@ fn draw_category_picker(
     frame.render_stateful_widget(list, area, &mut state);
 }
 
-fn draw_feed_delete_confirm(
-    frame: &mut Frame,
-    app: &App,
-    area: Rect,
-    pal: &Palette,
-) {
+fn draw_feed_delete_confirm(frame: &mut Frame, app: &App, area: Rect, pal: &Palette) {
     let Mode::EditFeed {
         form,
         confirm_delete: true,
@@ -1641,18 +1519,10 @@ fn draw_feed_delete_confirm(
         .alignment(Alignment::Center),
     ];
 
-    frame.render_widget(
-        Paragraph::new(text).style(pal.panel()).block(block),
-        area,
-    );
+    frame.render_widget(Paragraph::new(text).style(pal.panel()).block(block), area);
 }
 
-fn draw_theme_picker(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    pal: &Palette,
-) {
+fn draw_theme_picker(frame: &mut Frame, app: &mut App, area: Rect, pal: &Palette) {
     let area = centered_rect(54, 74, area);
     frame.render_widget(Clear, area);
 
@@ -1718,9 +1588,7 @@ mod tests {
         app::{FeedField, FeedForm, Mode, Selection},
         config::{Auth, Config},
     };
-    use miniflux_api::models::{
-        Category, CategoryID, FeedID, Subscription, UserID,
-    };
+    use miniflux_api::models::{Category, CategoryID, FeedID, Subscription, UserID};
     use ratatui::{Terminal, backend::TestBackend};
     use url::Url;
 
@@ -1733,14 +1601,13 @@ mod tests {
             mark_read: true,
             hide_read_feeds: false,
             hide_read_entries: false,
-			fold_categories: false,
+            fold_categories: false,
             images: false,
             browser: None,
             reader_margin_horizontal: 1,
             reader_margin_vertical: 0,
         };
-        let theme = opaline::builtins::load_by_name("catppuccin-mocha")
-            .expect("builtin theme");
+        let theme = opaline::builtins::load_by_name("catppuccin-mocha").expect("builtin theme");
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         App::new(
             config,
@@ -1752,8 +1619,7 @@ mod tests {
     }
 
     fn render_at(app: &mut App, width: u16, height: u16) {
-        let mut terminal = Terminal::new(TestBackend::new(width, height))
-            .expect("test terminal");
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("test terminal");
         terminal
             .draw(|frame| draw(frame, app))
             .expect("draw the frame");
@@ -1861,11 +1727,9 @@ mod tests {
             Mode::Help { scroll: u16::MAX },
             Mode::Confirm {
                 prompt: "Mark every entry in this view as read?".to_string(),
-                action: crate::app::ConfirmAction::MarkAllRead(
-                    crate::api::MarkAllScope::User(
-                        miniflux_api::models::UserID(1),
-                    ),
-                ),
+                action: crate::app::ConfirmAction::MarkAllRead(crate::api::MarkAllScope::User(
+                    miniflux_api::models::UserID(1),
+                )),
             },
             Mode::ThemePicker {
                 cursor: 3,
@@ -1933,8 +1797,7 @@ mod tests {
     }
 
     fn render_text(app: &mut App, width: u16, height: u16) -> String {
-        let mut terminal = Terminal::new(TestBackend::new(width, height))
-            .expect("test terminal");
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("test terminal");
         terminal
             .draw(|frame| draw(frame, app))
             .expect("draw the frame");
@@ -1942,9 +1805,7 @@ mod tests {
         let mut text = String::new();
         for y in 0..buffer.area().height {
             for x in 0..buffer.area().width {
-                text.push_str(
-                    buffer.cell((x, y)).map_or(" ", |cell| cell.symbol()),
-                );
+                text.push_str(buffer.cell((x, y)).map_or(" ", |cell| cell.symbol()));
             }
             text.push('\n');
         }
@@ -1993,9 +1854,7 @@ mod tests {
 
     fn editor_form() -> FeedForm {
         FeedForm {
-            title: TextInput::new(
-                "A feed with a rather long title for the editor",
-            ),
+            title: TextInput::new("A feed with a rather long title for the editor"),
             category_id: CategoryID(3),
             feed_url: TextInput::new("https://example.com/feed.xml"),
             site_url: TextInput::new("https://example.com"),
@@ -2164,19 +2023,15 @@ mod tests {
         }
         app.images.insert(
             "https://example.com/pic.png".to_string(),
-            LoadedImage::Ready(crate::app::ImageData::new(
-                image::DynamicImage::ImageRgba8(image),
-            )),
+            LoadedImage::Ready(crate::app::ImageData::new(image::DynamicImage::ImageRgba8(
+                image,
+            ))),
         );
         let text = render_text(&mut app, 80, 24);
         assert!(text.contains("▀"), "the image was not drawn: {text:?}");
     }
 
-    fn feed(
-        id: i64,
-        title: &str,
-        category_id: i64,
-    ) -> miniflux_api::models::Feed {
+    fn feed(id: i64, title: &str, category_id: i64) -> miniflux_api::models::Feed {
         serde_json::from_value(serde_json::json!({
             "id": id,
             "user_id": 1,
@@ -2261,9 +2116,8 @@ mod tests {
             text.lines()
                 .enumerate()
                 .find_map(|(row, line)| {
-                    line.find("Margin Author").map(|column| {
-                        (row, util::display_width(&line[..column]))
-                    })
+                    line.find("Margin Author")
+                        .map(|column| (row, util::display_width(&line[..column])))
                 })
                 .expect("author in the reader")
         };
@@ -2320,8 +2174,7 @@ mod tests {
         let mut app = test_app();
         let mut entry = starred_entry();
         let paragraph = "Body text that keeps the article taller ".repeat(10);
-        entry.content =
-            format!("<p>{paragraph}</p><p>{paragraph}</p><p>{paragraph}</p>");
+        entry.content = format!("<p>{paragraph}</p><p>{paragraph}</p><p>{paragraph}</p>");
         app.entries = vec![entry];
         app.entry_cursor = 0;
         app.focus = Focus::Article;
@@ -2402,8 +2255,7 @@ mod tests {
         let mut app = test_app();
         // Highlight the Starred row so both icons keep their item styles.
         app.sidebar_cursor = 2;
-        let mut terminal =
-            Terminal::new(TestBackend::new(80, 24)).expect("test terminal");
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("test terminal");
         terminal
             .draw(|frame| draw(frame, &mut app))
             .expect("draw the frame");

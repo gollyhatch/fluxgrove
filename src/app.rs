@@ -4,16 +4,12 @@ use std::{
 };
 
 use miniflux_api::models::{
-    Category, CategoryID, Entry, EntryID, EntryStatus, Feed, FeedCounters,
-    FeedID, Subscription, UserID,
+    Category, CategoryID, Entry, EntryID, EntryStatus, Feed, FeedCounters, FeedID, Subscription,
+    UserID,
 };
 use opaline::Theme;
 use ratatui::{layout::Size, widgets::ListState};
-use ratatui_image::{
-    FilterType, Resize,
-    picker::Picker,
-    sliced::SlicedProtocol,
-};
+use ratatui_image::{FilterType, Resize, picker::Picker, sliced::SlicedProtocol};
 use tokio::sync::mpsc::UnboundedSender;
 use url::Url;
 
@@ -146,10 +142,7 @@ impl FeedField {
     pub fn is_toggle(self) -> bool {
         matches!(
             self,
-            Self::Crawler
-                | Self::Disabled
-                | Self::IgnoreHttpCache
-                | Self::FetchViaProxy
+            Self::Crawler | Self::Disabled | Self::IgnoreHttpCache | Self::FetchViaProxy
         )
     }
 }
@@ -279,10 +272,7 @@ impl TextInput {
 ///
 /// Returns false for keys the input does not use, so callers can handle them
 /// (Enter and Escape are handled before this is called).
-fn apply_text_key(
-    input: &mut TextInput,
-    key: crossterm::event::KeyEvent,
-) -> bool {
+fn apply_text_key(input: &mut TextInput, key: crossterm::event::KeyEvent) -> bool {
     use crossterm::event::{KeyCode, KeyModifiers};
     let control = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -538,11 +528,7 @@ impl ImageData {
 
     /// Encode the image for `size`, reusing the cached protocol when possible.
     /// Returns the image's actual cell size.
-    pub fn protocol_for(
-        &mut self,
-        picker: &Picker,
-        size: Size,
-    ) -> Option<Size> {
+    pub fn protocol_for(&mut self, picker: &Picker, size: Size) -> Option<Size> {
         if let Some((cached_size, protocol)) = &self.protocol
             && *cached_size == size
         {
@@ -596,7 +582,7 @@ pub struct App {
 
     pub feeds: Vec<Feed>,
     pub categories: Vec<Category>,
-	pub folded_categories: HashSet<CategoryID>,
+    pub folded_categories: HashSet<CategoryID>,
     pub counters: FeedCounters,
     pub user_id: Option<UserID>,
 
@@ -649,11 +635,10 @@ impl App {
         picker: Picker,
         api_tx: UnboundedSender<ApiCommand>,
     ) -> Self {
-        let mut theme_choices: Vec<(String, String)> =
-            opaline::builtins::builtin_names()
-                .iter()
-                .map(|(id, name)| (id.to_string(), name.to_string()))
-                .collect();
+        let mut theme_choices: Vec<(String, String)> = opaline::builtins::builtin_names()
+            .iter()
+            .map(|(id, name)| (id.to_string(), name.to_string()))
+            .collect();
         theme_choices.sort_by_key(|(_, name)| name.to_lowercase());
         let hide_read_feeds = config.hide_read_feeds;
         let hide_read_entries = config.hide_read_entries;
@@ -669,7 +654,7 @@ impl App {
             picker,
             feeds: Vec::new(),
             categories: Vec::new(),
-			folded_categories: HashSet::new(),
+            folded_categories: HashSet::new(),
             counters: FeedCounters::default(),
             user_id: None,
             selection: Selection::Unread,
@@ -788,13 +773,10 @@ impl App {
     // ── Derived data ─────────────────────────────────────────────────
 
     pub fn sidebar_rows(&self) -> Vec<SidebarRow> {
-        let mut rows =
-            vec![SidebarRow::Unread, SidebarRow::All, SidebarRow::Starred];
+        let mut rows = vec![SidebarRow::Unread, SidebarRow::All, SidebarRow::Starred];
 
         let filter = self.feed_filter.trim().to_lowercase();
-        let matches = |title: &str| {
-            filter.is_empty() || title.to_lowercase().contains(&filter)
-        };
+        let matches = |title: &str| filter.is_empty() || title.to_lowercase().contains(&filter);
 
         let mut categories: Vec<&Category> = self.categories.iter().collect();
         categories.sort_by_key(|category| category.title.to_lowercase());
@@ -807,12 +789,10 @@ impl App {
                 .collect();
             feeds.sort_by_key(|feed| feed.title.to_lowercase());
 
-            let category_selected =
-                self.selection == Selection::Category(category.id);
+            let category_selected = self.selection == Selection::Category(category.id);
             if self.hide_read_feeds {
                 feeds.retain(|feed| {
-                    self.feed_unread(feed.id) > 0
-                        || self.selection == Selection::Feed(feed.id)
+                    self.feed_unread(feed.id) > 0 || self.selection == Selection::Feed(feed.id)
                 });
             }
             if !matches(&category.title) {
@@ -832,10 +812,10 @@ impl App {
                 title: category.title.clone(),
             });
 
-			let folded = self.folded_categories.contains(&category.id);
-			if folded {
-				continue;
-			}
+            let folded = self.folded_categories.contains(&category.id);
+            if folded {
+                continue;
+            }
 
             for feed in feeds {
                 rows.push(SidebarRow::Feed {
@@ -921,30 +901,15 @@ impl App {
                         scope,
                         original,
                         original_selection,
-                    } => self.handle_search(
-                        key,
-                        input,
-                        scope,
-                        original,
-                        original_selection,
-                    ),
-                    Mode::Subscribe { input } => {
-                        self.handle_subscribe(key, input)
-                    }
+                    } => self.handle_search(key, input, scope, original, original_selection),
+                    Mode::Subscribe { input } => self.handle_subscribe(key, input),
                     Mode::FeedPicker {
                         subscriptions,
                         cursor,
                         category_id,
-                    } => self.handle_feed_picker(
-                        key,
-                        subscriptions,
-                        cursor,
-                        category_id,
-                    ),
+                    } => self.handle_feed_picker(key, subscriptions, cursor, category_id),
                     Mode::Help { scroll } => self.handle_help(key, scroll),
-                    Mode::Confirm { prompt, action } => {
-                        self.handle_confirm(key, prompt, action)
-                    }
+                    Mode::Confirm { prompt, action } => self.handle_confirm(key, prompt, action),
                     Mode::ThemePicker { cursor, original } => {
                         self.handle_theme_picker(key, cursor, original)
                     }
@@ -1006,23 +971,20 @@ impl App {
             KeyCode::PageDown => self.full_page_down(),
             KeyCode::PageUp => self.full_page_up(),
 
-			KeyCode::Char('z') if self.focus == Focus::Feeds => {
-				self.toggle_fold();
-			}
+            KeyCode::Char('z') if self.focus == Focus::Feeds => {
+                self.toggle_fold();
+            }
 
             KeyCode::Char('h') | KeyCode::Left => self.focus_left(),
             KeyCode::Char('l') | KeyCode::Right => self.focus_right(),
             KeyCode::Tab => {
-                self.focus = self
-                    .focus
-                    .next(!self.entries.is_empty(), self.show_library);
+                self.focus = self.focus.next(!self.entries.is_empty(), self.show_library);
                 self.dirty = true;
             }
             KeyCode::BackTab => {
-                self.focus = self.focus.previous(
-                    !self.entries.is_empty(),
-                    self.show_library,
-                );
+                self.focus = self
+                    .focus
+                    .previous(!self.entries.is_empty(), self.show_library);
                 self.dirty = true;
             }
             KeyCode::Char('1') if self.show_library => {
@@ -1068,9 +1030,7 @@ impl App {
                 self.open_relative_article(-1);
             }
             KeyCode::Char('S') => self.save_selected(),
-            KeyCode::Char('F')
-                if matches!(self.focus, Focus::Entries | Focus::Article) =>
-            {
+            KeyCode::Char('F') if matches!(self.focus, Focus::Entries | Focus::Article) => {
                 self.fetch_selected_content();
             }
             KeyCode::Char('a') => self.confirm_mark_all(),
@@ -1146,10 +1106,7 @@ impl App {
                         self.focus = Focus::Entries;
                         self.load_entries(true);
                         if !self.search.is_empty() {
-                            self.set_status(
-                                StatusKind::Info,
-                                format!("Search: {}", self.search),
-                            );
+                            self.set_status(StatusKind::Info, format!("Search: {}", self.search));
                         }
                     }
                     SearchScope::Feeds => {
@@ -1213,11 +1170,7 @@ impl App {
         })
     }
 
-    fn handle_subscribe(
-        &mut self,
-        key: crossterm::event::KeyEvent,
-        mut input: TextInput,
-    ) {
+    fn handle_subscribe(&mut self, key: crossterm::event::KeyEvent, mut input: TextInput) {
         use crossterm::event::KeyCode;
 
         match key.code {
@@ -1252,10 +1205,7 @@ impl App {
         let url = match Url::parse(&candidate) {
             Ok(url) if matches!(url.scheme(), "http" | "https") => url,
             _ => {
-                self.set_status(
-                    StatusKind::Warning,
-                    "Enter a valid HTTP(S) website URL",
-                );
+                self.set_status(StatusKind::Warning, "Enter a valid HTTP(S) website URL");
                 return;
             }
         };
@@ -1268,27 +1218,17 @@ impl App {
             return;
         };
 
-        self.set_status(
-            StatusKind::Info,
-            format!("Looking for feeds at {url}…"),
-        );
+        self.set_status(StatusKind::Info, format!("Looking for feeds at {url}…"));
         self.send(ApiCommand::DiscoverFeeds { url, category_id });
     }
 
-    fn subscribe_feed(
-        &mut self,
-        feed_url: &str,
-        category_id: CategoryID,
-        title: &str,
-    ) {
+    fn subscribe_feed(&mut self, feed_url: &str, category_id: CategoryID, title: &str) {
         let url = match Url::parse(feed_url) {
             Ok(url) if matches!(url.scheme(), "http" | "https") => url,
             _ => {
                 self.set_status(
                     StatusKind::Error,
-                    format!(
-                        "Miniflux returned an invalid feed URL: {feed_url}"
-                    ),
+                    format!("Miniflux returned an invalid feed URL: {feed_url}"),
                 );
                 return;
             }
@@ -1381,10 +1321,8 @@ impl App {
                 .find(|feed| feed.id == id)
                 .map(|feed| feed.category.id),
             _ => {
-                let mut categories: Vec<&Category> =
-                    self.categories.iter().collect();
-                categories
-                    .sort_by_key(|category| category.title.to_lowercase());
+                let mut categories: Vec<&Category> = self.categories.iter().collect();
+                categories.sort_by_key(|category| category.title.to_lowercase());
                 categories
                     .first()
                     .map(|category| category.id)
@@ -1393,11 +1331,7 @@ impl App {
         }
     }
 
-    fn handle_help(
-        &mut self,
-        key: crossterm::event::KeyEvent,
-        mut scroll: u16,
-    ) {
+    fn handle_help(&mut self, key: crossterm::event::KeyEvent, mut scroll: u16) {
         use crossterm::event::{KeyCode, KeyModifiers};
 
         match key.code {
@@ -1418,15 +1352,11 @@ impl App {
             KeyCode::Char('G') => {
                 self.mode = Mode::Help { scroll: u16::MAX };
             }
-            KeyCode::Char('d')
-                if key.modifiers.contains(KeyModifiers::CONTROL) =>
-            {
+            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 scroll = scroll.saturating_add(8);
                 self.mode = Mode::Help { scroll };
             }
-            KeyCode::Char('u')
-                if key.modifiers.contains(KeyModifiers::CONTROL) =>
-            {
+            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 scroll = scroll.saturating_sub(8);
                 self.mode = Mode::Help { scroll };
             }
@@ -1449,10 +1379,7 @@ impl App {
                 self.mode = Mode::Normal;
                 self.execute_confirm(action);
             }
-            KeyCode::Char('n')
-            | KeyCode::Char('N')
-            | KeyCode::Esc
-            | KeyCode::Char('q') => {
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc | KeyCode::Char('q') => {
                 self.mode = Mode::Normal;
                 self.set_status(StatusKind::Info, "Cancelled");
             }
@@ -1551,21 +1478,18 @@ impl App {
         }
         // The selected entry wins, so `E` works from any view. Fall back to a
         // feed row when the entries pane is empty.
-        let feed_id = self.selected_entry().map(|entry| entry.feed_id).or(
-            match self.selection {
+        let feed_id = self
+            .selected_entry()
+            .map(|entry| entry.feed_id)
+            .or(match self.selection {
                 Selection::Feed(id) => Some(id),
                 _ => None,
-            },
-        );
+            });
         let Some(feed_id) = feed_id else {
-            self.set_status(
-                StatusKind::Warning,
-                "Select an entry or feed to edit",
-            );
+            self.set_status(StatusKind::Warning, "Select an entry or feed to edit");
             return;
         };
-        let Some(feed) = self.feeds.iter().find(|feed| feed.id == feed_id)
-        else {
+        let Some(feed) = self.feeds.iter().find(|feed| feed.id == feed_id) else {
             self.set_status(StatusKind::Warning, "Feed is no longer available");
             return;
         };
@@ -1582,8 +1506,7 @@ impl App {
 
     /// Select the feed of the entry under the cursor in the Feeds pane.
     fn jump_to_entry_feed(&mut self) {
-        let Some(feed_id) = self.selected_entry().map(|entry| entry.feed_id)
-        else {
+        let Some(feed_id) = self.selected_entry().map(|entry| entry.feed_id) else {
             self.set_status(StatusKind::Warning, "No entry selected");
             return;
         };
@@ -1610,9 +1533,7 @@ impl App {
     }
 
     fn open_category_rename(&mut self, id: CategoryID) {
-        let Some(category) =
-            self.categories.iter().find(|category| category.id == id)
-        else {
+        let Some(category) = self.categories.iter().find(|category| category.id == id) else {
             self.set_status(StatusKind::Warning, "Category is not loaded");
             return;
         };
@@ -1640,10 +1561,7 @@ impl App {
             KeyCode::Enter => {
                 let title = input.as_str().trim().to_string();
                 if title.is_empty() {
-                    self.set_status(
-                        StatusKind::Warning,
-                        "Give the category a name",
-                    );
+                    self.set_status(StatusKind::Warning, "Give the category a name");
                 } else {
                     self.set_status(StatusKind::Info, "Renaming category…");
                     self.send(ApiCommand::UpdateCategory {
@@ -1660,11 +1578,7 @@ impl App {
         self.dirty = true;
     }
 
-    fn handle_feed_editor(
-        &mut self,
-        key: crossterm::event::KeyEvent,
-        state: FeedEditorState,
-    ) {
+    fn handle_feed_editor(&mut self, key: crossterm::event::KeyEvent, state: FeedEditorState) {
         use crossterm::event::{KeyCode, KeyModifiers};
 
         let FeedEditorState {
@@ -1766,9 +1680,7 @@ impl App {
                 self.set_status(StatusKind::Info, "Feed edit cancelled");
                 return;
             }
-            KeyCode::Char('s')
-                if key.modifiers.contains(KeyModifiers::CONTROL) =>
-            {
+            KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.save_feed(feed_id, &form);
             }
             KeyCode::Char('j') | KeyCode::Down | KeyCode::Tab => {
@@ -1783,16 +1695,11 @@ impl App {
                 FeedField::Category => {
                     let categories = self.sorted_categories();
                     if categories.is_empty() {
-                        self.set_status(
-                            StatusKind::Warning,
-                            "No categories to choose from",
-                        );
+                        self.set_status(StatusKind::Warning, "No categories to choose from");
                     } else {
                         let index = categories
                             .iter()
-                            .position(|category| {
-                                category.id == form.category_id
-                            })
+                            .position(|category| category.id == form.category_id)
                             .unwrap_or(0);
                         category_picker = Some(index);
                     }
@@ -1821,12 +1728,7 @@ impl App {
         self.dirty = true;
     }
 
-    fn adjust_feed_field(
-        &self,
-        form: &mut FeedForm,
-        field: FeedField,
-        forward: bool,
-    ) {
+    fn adjust_feed_field(&self, form: &mut FeedForm, field: FeedField, forward: bool) {
         match field {
             FeedField::Crawler => form.crawler = forward,
             FeedField::Disabled => form.disabled = forward,
@@ -1950,20 +1852,24 @@ impl App {
         }
     }
 
-	fn toggle_fold(&mut self) {
-		let Some(id) = self.sidebar_rows()
-			.get(self.sidebar_cursor)
-			.and_then(|row| match row {
-				SidebarRow::Category { id, .. } => Some(*id),
-				_ => None,
-			}) else { return; };
+    fn toggle_fold(&mut self) {
+        let Some(id) = self
+            .sidebar_rows()
+            .get(self.sidebar_cursor)
+            .and_then(|row| match row {
+                SidebarRow::Category { id, .. } => Some(*id),
+                _ => None,
+            })
+        else {
+            return;
+        };
 
-		if !self.folded_categories.remove(&id) {
-			self.folded_categories.insert(id);
-		}
-		self.sync_sidebar_cursor();
-		self.dirty = true;
-	}
+        if !self.folded_categories.remove(&id) {
+            self.folded_categories.insert(id);
+        }
+        self.sync_sidebar_cursor();
+        self.dirty = true;
+    }
 
     fn move_entry(&mut self, delta: isize) {
         self.try_move_entry(delta);
@@ -2007,16 +1913,15 @@ impl App {
             .copied()
             .find(|&start| start > current)
             .unwrap_or(self.article_max_scroll as usize);
-        self.article_scroll =
-            target.min(self.article_max_scroll as usize) as u16;
+        self.article_scroll = target.min(self.article_max_scroll as usize) as u16;
         self.dirty = true;
     }
 
     fn scroll_article(&mut self, delta: i32) {
         if delta < 0 {
-            self.article_scroll = self.article_scroll.saturating_sub(
-                delta.unsigned_abs().min(u16::MAX as u32) as u16,
-            );
+            self.article_scroll = self
+                .article_scroll
+                .saturating_sub(delta.unsigned_abs().min(u16::MAX as u32) as u16);
         } else {
             self.article_scroll = self
                 .article_scroll
@@ -2169,11 +2074,9 @@ impl App {
     /// exactly the loaded results; every other view maps onto a server-side
     /// scope, including entries beyond the fetch limit.
     fn view_scope(&self) -> Result<(MarkAllScope, String), &'static str> {
-        let loaded_only = !self.search.is_empty()
-            || matches!(self.selection, Selection::Starred);
+        let loaded_only = !self.search.is_empty() || matches!(self.selection, Selection::Starred);
         if loaded_only {
-            let ids: Vec<EntryID> =
-                self.entries.iter().map(|entry| entry.id).collect();
+            let ids: Vec<EntryID> = self.entries.iter().map(|entry| entry.id).collect();
             if ids.is_empty() {
                 return Err("No loaded entries to mark");
             }
@@ -2203,10 +2106,7 @@ impl App {
     fn mark_view_read(&mut self) {
         match self.view_scope() {
             Ok((scope, description)) => {
-                self.set_status(
-                    StatusKind::Info,
-                    format!("Marking {description} as read…"),
-                );
+                self.set_status(StatusKind::Info, format!("Marking {description} as read…"));
                 self.send(ApiCommand::MarkAllRead { scope });
             }
             Err(reason) => self.set_status(StatusKind::Warning, reason),
@@ -2219,9 +2119,7 @@ impl App {
         };
         let id = entry.id;
         let starred = !entry.starred;
-        if let Some(entry) =
-            self.entries.iter_mut().find(|entry| entry.id == id)
-        {
+        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) {
             entry.starred = starred;
         }
         self.send(ApiCommand::ToggleStarred { id });
@@ -2242,9 +2140,7 @@ impl App {
         };
         let url = entry.url.clone();
         match util::open_in_browser(&url, self.config.browser.as_deref()) {
-            Ok(()) => {
-                self.set_status(StatusKind::Success, "Opened in your browser")
-            }
+            Ok(()) => self.set_status(StatusKind::Success, "Opened in your browser"),
             Err(error) => self.set_status(
                 StatusKind::Error,
                 format!("Could not open the browser: {error}"),
@@ -2259,10 +2155,7 @@ impl App {
         };
         let url = entry.url.clone();
         match util::open_in_xdg_browser(&url) {
-            Ok(()) => self.set_status(
-                StatusKind::Success,
-                "Opened in the XDG default browser",
-            ),
+            Ok(()) => self.set_status(StatusKind::Success, "Opened in the XDG default browser"),
             Err(error) => self.set_status(
                 StatusKind::Error,
                 format!("Could not open the XDG browser: {error}"),
@@ -2385,8 +2278,7 @@ impl App {
                 self.loading = false;
                 self.entries = entries;
                 self.total_entries = Some(total);
-                let reset_cursor =
-                    std::mem::take(&mut self.reset_entry_cursor_on_load);
+                let reset_cursor = std::mem::take(&mut self.reset_entry_cursor_on_load);
                 if self.entries.is_empty() {
                     self.entry_cursor = 0;
                     self.entry_state.select(None);
@@ -2401,19 +2293,14 @@ impl App {
                 self.article_scroll = 0;
                 self.ensure_article();
                 if self.entries.is_empty() {
-                    self.set_status(
-                        StatusKind::Info,
-                        "No entries in this view",
-                    );
+                    self.set_status(StatusKind::Info, "No entries in this view");
                 }
             }
             ApiEvent::ReadUpdated { id, read } => {
                 self.update_read(id, read);
             }
             ApiEvent::StarredUpdated { id, starred } => {
-                if let Some(entry) =
-                    self.entries.iter_mut().find(|entry| entry.id == id)
-                {
+                if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) {
                     entry.starred = starred;
                 }
                 self.set_status(
@@ -2426,10 +2313,7 @@ impl App {
                 );
             }
             ApiEvent::Saved => {
-                self.set_status(
-                    StatusKind::Success,
-                    "Saved to your Miniflux integration",
-                );
+                self.set_status(StatusKind::Success, "Saved to your Miniflux integration");
             }
             ApiEvent::FeedsDiscovered {
                 subscriptions,
@@ -2449,10 +2333,7 @@ impl App {
                 } else {
                     self.set_status(
                         StatusKind::Info,
-                        format!(
-                            "Found {} feeds at {source_url}",
-                            subscriptions.len()
-                        ),
+                        format!("Found {} feeds at {source_url}", subscriptions.len()),
                     );
                     self.mode = Mode::FeedPicker {
                         subscriptions,
@@ -2472,9 +2353,7 @@ impl App {
                 content,
                 reading_time,
             } => {
-                if let Some(entry) =
-                    self.entries.iter_mut().find(|entry| entry.id == id)
-                {
+                if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) {
                     entry.content = content;
                     if reading_time > 0 {
                         entry.reading_time = reading_time;
@@ -2485,17 +2364,12 @@ impl App {
                     self.article_scroll = 0;
                     self.ensure_article();
                 }
-                self.set_status(
-                    StatusKind::Success,
-                    "Fetched original content",
-                );
+                self.set_status(StatusKind::Success, "Fetched original content");
             }
             ApiEvent::FeedUpdated(feed) => {
                 let id = feed.id;
                 let title = feed.title.clone();
-                if let Some(existing) =
-                    self.feeds.iter_mut().find(|feed| feed.id == id)
-                {
+                if let Some(existing) = self.feeds.iter_mut().find(|feed| feed.id == id) {
                     *existing = *feed;
                 }
                 if matches!(
@@ -2505,10 +2379,7 @@ impl App {
                     self.mode = Mode::Normal;
                 }
                 self.sync_sidebar_cursor();
-                self.set_status(
-                    StatusKind::Success,
-                    format!("Updated “{title}”"),
-                );
+                self.set_status(StatusKind::Success, format!("Updated “{title}”"));
             }
             ApiEvent::FeedDeleted { feed_id } => {
                 let title = self
@@ -2527,18 +2398,12 @@ impl App {
                     self.mode = Mode::Normal;
                 }
                 self.sync_sidebar_cursor();
-                self.set_status(
-                    StatusKind::Success,
-                    format!("Unsubscribed from “{title}”"),
-                );
+                self.set_status(StatusKind::Success, format!("Unsubscribed from “{title}”"));
                 self.load_entries(true);
             }
             ApiEvent::MarkedAllRead => {
                 self.loading = true;
-                self.set_status(
-                    StatusKind::Success,
-                    "Marked all entries as read",
-                );
+                self.set_status(StatusKind::Success, "Marked all entries as read");
                 self.send(ApiCommand::Bootstrap);
             }
             ApiEvent::CategoryUpdated(category) => {
@@ -2575,10 +2440,7 @@ impl App {
             ApiEvent::Error { context, message } => {
                 self.loading = false;
                 self.reset_entry_cursor_on_load = false;
-                self.set_status(
-                    StatusKind::Error,
-                    format!("{context}: {message}"),
-                );
+                self.set_status(StatusKind::Error, format!("{context}: {message}"));
             }
             ApiEvent::Notice(message) => {
                 self.set_status(StatusKind::Info, message);
@@ -2610,11 +2472,10 @@ impl App {
                 );
             }
 
-			if self.config.fold_categories {
-				self.folded_categories
-					.extend(self.categories.iter()
-							.map(|category| category.id));
-			}
+            if self.config.fold_categories {
+                self.folded_categories
+                    .extend(self.categories.iter().map(|category| category.id));
+            }
         }
 
         let new_feed = self
@@ -2642,8 +2503,7 @@ impl App {
     /// Apply a read-state change to the loaded entry and unread counters.
     /// Returns false when the entry was already in the requested state.
     fn apply_read_locally(&mut self, id: EntryID, read: bool) -> bool {
-        let Some(index) = self.entries.iter().position(|entry| entry.id == id)
-        else {
+        let Some(index) = self.entries.iter().position(|entry| entry.id == id) else {
             return false;
         };
         let feed_id = self.entries[index].feed_id;
@@ -2731,8 +2591,7 @@ impl App {
                 self.article_entry = Some(id);
                 let text = util::html_to_text(&content);
                 self.article_parts = util::article_parts(&text);
-                self.article_text =
-                    util::article_plain_text(&self.article_parts);
+                self.article_text = util::article_plain_text(&self.article_parts);
                 self.images.clear();
                 self.article_scroll = 0;
                 self.request_article_images();
@@ -2795,7 +2654,7 @@ mod tests {
             mark_read: true,
             hide_read_feeds: false,
             hide_read_entries: false,
-			fold_categories: false,
+            fold_categories: false,
             images: false,
             browser: None,
             reader_margin_horizontal: 1,
@@ -2803,11 +2662,8 @@ mod tests {
         }
     }
 
-    fn test_app_from(
-        config: Config,
-    ) -> (App, tokio::sync::mpsc::UnboundedReceiver<ApiCommand>) {
-        let theme = opaline::builtins::load_by_name("catppuccin-mocha")
-            .expect("builtin theme");
+    fn test_app_from(config: Config) -> (App, tokio::sync::mpsc::UnboundedReceiver<ApiCommand>) {
+        let theme = opaline::builtins::load_by_name("catppuccin-mocha").expect("builtin theme");
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         let app = App::new(
             config,
@@ -2879,11 +2735,9 @@ mod tests {
         .expect("valid test entry")
     }
 
-    fn test_app_with_feed()
-    -> (App, tokio::sync::mpsc::UnboundedReceiver<ApiCommand>) {
+    fn test_app_with_feed() -> (App, tokio::sync::mpsc::UnboundedReceiver<ApiCommand>) {
         let (mut app, rx) = test_app();
-        app.categories =
-            vec![render_category(1, "News"), render_category(2, "Tech")];
+        app.categories = vec![render_category(1, "News"), render_category(2, "Tech")];
         app.feeds = vec![render_feed(7, "Example", 1)];
         app.selection = Selection::Feed(FeedID(7));
         app.focus = Focus::Feeds;
@@ -2891,9 +2745,7 @@ mod tests {
     }
 
     fn press_with(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
-        app.handle_event(crossterm::event::Event::Key(KeyEvent::new(
-            code, modifiers,
-        )));
+        app.handle_event(crossterm::event::Event::Key(KeyEvent::new(code, modifiers)));
     }
 
     fn press(app: &mut App, code: KeyCode) {
@@ -3080,9 +2932,7 @@ mod tests {
     #[test]
     fn refreshing_outside_the_entries_pane_keeps_the_cursor() {
         let (mut app, _rx) = test_app();
-        let reloaded = || {
-            vec![render_entry(1, "unread"), render_entry(2, "unread")]
-        };
+        let reloaded = || vec![render_entry(1, "unread"), render_entry(2, "unread")];
         app.entries = reloaded();
         app.entry_cursor = 1;
         app.entry_state.select(Some(1));
@@ -3102,8 +2952,7 @@ mod tests {
     #[test]
     fn marking_read_advances_to_the_next_entry() {
         let (mut app, _rx) = test_app();
-        app.entries =
-            vec![render_entry(1, "unread"), render_entry(2, "unread")];
+        app.entries = vec![render_entry(1, "unread"), render_entry(2, "unread")];
         app.entry_cursor = 0;
         app.focus = Focus::Entries;
 
@@ -3118,8 +2967,7 @@ mod tests {
     fn marking_read_keeps_the_entry_when_read_entries_are_hidden() {
         let (mut app, _rx) = test_app();
         app.hide_read_entries = true;
-        app.entries =
-            vec![render_entry(1, "unread"), render_entry(2, "unread")];
+        app.entries = vec![render_entry(1, "unread"), render_entry(2, "unread")];
         app.entry_cursor = 0;
         app.entry_state.select(Some(0));
         app.total_entries = Some(2);
@@ -3198,8 +3046,7 @@ mod tests {
         press(&mut app, KeyCode::Char('u'));
         assert_eq!(app.article_scroll, 20);
 
-        app.entries =
-            vec![render_entry(1, "unread"), render_entry(2, "unread")];
+        app.entries = vec![render_entry(1, "unread"), render_entry(2, "unread")];
         app.focus = Focus::Entries;
         press(&mut app, KeyCode::Char('d'));
         assert_eq!(app.entry_cursor, 0);
@@ -3208,8 +3055,7 @@ mod tests {
     #[test]
     fn reader_scroll_survives_switching_panes_until_the_entry_changes() {
         let (mut app, _rx) = test_app();
-        app.entries =
-            vec![render_entry(1, "unread"), render_entry(2, "unread")];
+        app.entries = vec![render_entry(1, "unread"), render_entry(2, "unread")];
         app.entry_cursor = 0;
         app.article_entry = Some(EntryID(1));
         app.article_scroll = 42;
@@ -3281,18 +3127,22 @@ mod tests {
         app.counters.unreads.insert(FeedID(2), 2);
 
         let rows = app.sidebar_rows();
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1))
-        ));
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1)))
+        );
 
         app.toggle_hide_read_feeds();
         let rows = app.sidebar_rows();
-        assert!(!rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1))
-        ));
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(2))
-        ));
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1)))
+        );
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(2)))
+        );
         assert!(!rows.iter().any(|row| matches!(
             row,
             SidebarRow::Category { id, .. } if *id == CategoryID(1)
@@ -3328,16 +3178,19 @@ mod tests {
         // Mark the last entry read while the feed is selected.
         app.counters.unreads.insert(FeedID(1), 0);
         let rows = app.sidebar_rows();
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1))
-        ));
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1)))
+        );
 
         // Moving away lets the now-read feed disappear.
         app.selection = Selection::All;
         let rows = app.sidebar_rows();
-        assert!(!rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1))
-        ));
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(1)))
+        );
     }
 
     #[test]
@@ -3432,8 +3285,7 @@ mod tests {
         let (mut app, mut rx) = test_app();
         let _ = rx.try_recv(); // initial Bootstrap
         app.selection = Selection::Starred;
-        app.entries =
-            vec![render_entry(42, "unread"), render_entry(43, "unread")];
+        app.entries = vec![render_entry(42, "unread"), render_entry(43, "unread")];
 
         press(&mut app, KeyCode::Char('M'));
 
@@ -3453,8 +3305,7 @@ mod tests {
         app.user_id = Some(UserID(1));
         app.selection = Selection::Unread;
         app.search = "rust".to_string();
-        app.entries =
-            vec![render_entry(42, "unread"), render_entry(43, "unread")];
+        app.entries = vec![render_entry(42, "unread"), render_entry(43, "unread")];
 
         press(&mut app, KeyCode::Char('M'));
 
@@ -3522,9 +3373,7 @@ mod tests {
         press(&mut app, KeyCode::Char('F'));
 
         let command = rx.try_recv().expect("fetch-content command");
-        assert!(
-            matches!(command, ApiCommand::FetchContent { id } if id == EntryID(42))
-        );
+        assert!(matches!(command, ApiCommand::FetchContent { id } if id == EntryID(42)));
     }
 
     #[test]
@@ -3554,16 +3403,13 @@ mod tests {
         press(&mut app, KeyCode::Char('S'));
 
         let command = rx.try_recv().expect("save command");
-        assert!(
-            matches!(command, ApiCommand::SaveEntry { id } if id == EntryID(42))
-        );
+        assert!(matches!(command, ApiCommand::SaveEntry { id } if id == EntryID(42)));
     }
 
     #[test]
     fn shift_j_and_k_do_nothing_outside_the_reader() {
         let (mut app, _rx) = test_app();
-        app.entries =
-            vec![render_entry(1, "unread"), render_entry(2, "unread")];
+        app.entries = vec![render_entry(1, "unread"), render_entry(2, "unread")];
         app.entry_cursor = 0;
         app.focus = Focus::Entries;
 
@@ -3581,10 +3427,7 @@ mod tests {
             Mode::EditFeed { feed_id, form, .. } => {
                 assert_eq!(*feed_id, FeedID(7));
                 assert_eq!(form.title.as_str(), "Example");
-                assert_eq!(
-                    form.feed_url.as_str(),
-                    "https://example.com/feed.xml"
-                );
+                assert_eq!(form.feed_url.as_str(), "https://example.com/feed.xml");
                 assert_eq!(form.site_url.as_str(), "https://example.com");
                 assert_eq!(form.category_id, CategoryID(1));
             }
@@ -4064,12 +3907,15 @@ mod tests {
 
         let rows = app.sidebar_rows();
 
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7))
-        ));
-        assert!(!rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9))
-        ));
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7)))
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9)))
+        );
         assert!(rows.iter().any(|row| matches!(
             row,
             SidebarRow::Category { id, .. } if *id == CategoryID(1)
@@ -4091,12 +3937,15 @@ mod tests {
 
         // The category title matches, so its feed is shown even though the
         // feed title does not contain the filter.
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7))
-        ));
-        assert!(!rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9))
-        ));
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7)))
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9)))
+        );
     }
 
     #[test]
@@ -4142,12 +3991,15 @@ mod tests {
 
         let rows = app.sidebar_rows();
 
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7))
-        ));
-        assert!(!rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9))
-        ));
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7)))
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9)))
+        );
     }
 
     #[test]
@@ -4175,12 +4027,15 @@ mod tests {
         assert!(rx.try_recv().is_err());
         assert!(matches!(app.mode, Mode::Search { .. }));
         let rows = app.sidebar_rows();
-        assert!(rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7))
-        ));
-        assert!(!rows.iter().any(
-            |row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9))
-        ));
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(7)))
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, SidebarRow::Feed { id, .. } if *id == FeedID(9)))
+        );
 
         press_with(&mut app, KeyCode::Char('u'), KeyModifiers::CONTROL);
         assert!(app.feed_filter.is_empty());
@@ -4313,18 +4168,11 @@ mod tests {
         app.handle_api(ApiEvent::ImageLoaded {
             url: url.clone(),
             result: Ok(image::DynamicImage::ImageRgba8(
-                image::RgbaImage::from_pixel(
-                    1,
-                    1,
-                    image::Rgba([255, 0, 0, 255]),
-                ),
+                image::RgbaImage::from_pixel(1, 1, image::Rgba([255, 0, 0, 255])),
             )),
         });
 
-        assert!(matches!(
-            app.images.get(&url),
-            Some(LoadedImage::Ready(_))
-        ));
+        assert!(matches!(app.images.get(&url), Some(LoadedImage::Ready(_))));
     }
 
     #[test]
